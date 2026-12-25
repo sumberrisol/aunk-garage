@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-server
+server.bundle.js
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+readme.txt
+Readme.txt
+.gmp_cache
+*.log
+DEPLOY.md
+docker-compose.yml

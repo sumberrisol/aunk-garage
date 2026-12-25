@@ -1,0 +1,18 @@
+services:
+  aunk-garage:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+    image: aunk-garage:latest
+    container_name: aunk-garage
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+    ports:
+      - "${HOST_PORT:-3000}:3000"
