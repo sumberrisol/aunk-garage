@@ -294,6 +294,8 @@ function AppContent() {
         activePage={activePage}
         onNavigate={handleNavigate}
         isAdmin={isAdmin}
+        user={user}
+        onSignOut={handleSignOut}
         siteConfig={siteConfig}
         siteMedia={siteMedia}
         settings={settings}

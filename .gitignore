@@ -10,6 +10,7 @@ coverage/
 # Local notes containing credentials / GitHub PAT — never commit
 readme.txt
 Readme.txt
+docs/
 
 # Local tooling cache
 .gmp_cache/

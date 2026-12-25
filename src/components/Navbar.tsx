@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import type { PageRoute, SiteConfig, SiteMediaMap, WorkshopSettings } from '../lib/types';
 import { getWorkshopOpenState } from '../lib/workshop';
 
@@ -7,6 +8,8 @@ interface NavbarProps {
   activePage: PageRoute;
   onNavigate: (page: PageRoute) => void;
   isAdmin: boolean;
+  user: User | null;
+  onSignOut: () => void;
   siteConfig: SiteConfig;
   siteMedia: SiteMediaMap;
   settings: WorkshopSettings;
@@ -21,7 +24,7 @@ function safeImageUrl(url: string): string {
   return '';
 }
 
-export function Navbar({ activePage, onNavigate, isAdmin, siteConfig, siteMedia, settings }: NavbarProps) {
+export function Navbar({ activePage, onNavigate, isAdmin, user, onSignOut, siteConfig, siteMedia, settings }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { header } = siteConfig;
 
@@ -126,6 +129,18 @@ export function Navbar({ activePage, onNavigate, isAdmin, siteConfig, siteMedia,
             </button>
           )}
 
+          {user && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title={`Keluar (${user.email || 'akun Google'})`}
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-[var(--text-ink-muted)] hover:text-[#B91C1C] rounded-[var(--radius-control)] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-accent)]"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Keluar
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -163,6 +178,19 @@ export function Navbar({ activePage, onNavigate, isAdmin, siteConfig, siteMedia,
               className="w-full mt-2 px-4 py-2.5 text-sm font-semibold text-[var(--color-accent-fg)] bg-[var(--color-brand-accent)] hover:bg-[var(--color-brand-accent-hover)] rounded-[var(--radius-control)] transition-colors"
             >
               {siteConfig.navLabels.ctaButton}
+            </button>
+          )}
+          {user && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onSignOut();
+              }}
+              className="w-full mt-1 inline-flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-[var(--text-ink-muted)] hover:text-[#B91C1C] rounded-[var(--radius-control)] transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              Keluar ({user.email || 'Akun Google'})
             </button>
           )}
         </div>
