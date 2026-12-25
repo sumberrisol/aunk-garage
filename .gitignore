@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Local notes containing credentials / GitHub PAT — never commit
+readme.txt
+Readme.txt
+
+# Local tooling cache
+.gmp_cache/

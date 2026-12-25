@@ -1,0 +1,6 @@
+{
+  "name": "Bara Moto Garage",
+  "description": "Bengkel tuning motor profesional & custom modifikasi dengan booking online, lacak status servis real-time, integrasi WhatsApp, dan layanan pengiriman luar kota dengan pelacakan resi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,478 @@
+{
+  "entities": {
+    "WorkshopSettings": {
+      "title": "WorkshopSettings",
+      "description": "Konfigurasi operasional bengkel seperti status buka/tutup, jam kerja, nomor WhatsApp, dan alamat pengiriman.",
+      "type": "object",
+      "properties": {
+        "isOpenOverride": { "type": "string", "enum": ["auto", "open", "closed"], "maxLength": 16 },
+        "openTime": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$", "maxLength": 5 },
+        "closeTime": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$", "maxLength": 5 },
+        "openDays": { "type": "string", "maxLength": 80 },
+        "whatsappNumber": { "type": "string", "pattern": "^[0-9]{10,15}$", "maxLength": 15 },
+        "address": { "type": "string", "maxLength": 240 },
+        "city": { "type": "string", "maxLength": 80 },
+        "announcement": { "type": "string", "maxLength": 200 },
+        "mapLat": { "type": "string", "pattern": "^$|^-?[0-9]{1,2}(\\.[0-9]{1,10})?$", "maxLength": 24 },
+        "mapLng": { "type": "string", "pattern": "^$|^-?[0-9]{1,3}(\\.[0-9]{1,10})?$", "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["isOpenOverride", "openTime", "closeTime", "openDays", "whatsappNumber", "address", "city", "announcement", "updatedAt", "updatedBy"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pesanan booking servis lengkap termasuk data pribadi pelanggan dan informasi pengiriman luar kota.",
+      "type": "object",
+      "properties": {
+        "bookingCode": { "type": "string", "pattern": "^[A-Z0-9\\-]{6,20}$", "minLength": 6, "maxLength": 20 },
+        "ownerUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "customerPhone": { "type": "string", "pattern": "^[0-9+\\-\\s]{8,20}$", "minLength": 8, "maxLength": 20 },
+        "customerEmail": { "type": "string", "maxLength": 120 },
+        "customerAddress": { "type": "string", "maxLength": 280 },
+        "customerCity": { "type": "string", "maxLength": 80 },
+        "motorModel": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "plateNumber": { "type": "string", "maxLength": 20 },
+        "orderType": { "type": "string", "enum": ["onsite", "out_of_town"], "maxLength": 20 },
+        "serviceId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "servicePriceLabel": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "scheduledDate": { "type": "string", "maxLength": 20 },
+        "scheduledTime": { "type": "string", "maxLength": 16 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "menunggu_konfirmasi",
+            "terjadwal",
+            "menunggu_pengiriman",
+            "paket_dikirim",
+            "paket_diterima",
+            "inspeksi_awal",
+            "proses_pengerjaan",
+            "uji_dyno_qc",
+            "siap_diambil",
+            "siap_kirim_balik",
+            "dikirim_balik",
+            "selesai",
+            "dibatalkan"
+          ],
+          "maxLength": 32
+        },
+        "progressPercent": { "type": "number" },
+        "courierIn": { "type": "string", "maxLength": 60 },
+        "resiIn": { "type": "string", "maxLength": 64 },
+        "shippingInStatus": { "type": "string", "maxLength": 120 },
+        "courierOut": { "type": "string", "maxLength": 60 },
+        "resiOut": { "type": "string", "maxLength": 64 },
+        "shippingOutStatus": { "type": "string", "maxLength": 120 },
+        "mechanicNote": { "type": "string", "maxLength": 400 },
+        "estimatedDone": { "type": "string", "maxLength": 40 },
+        "voucherCode": { "type": "string", "maxLength": 24 },
+        "discountLabel": { "type": "string", "maxLength": 80 },
+        "calendarEventId": { "type": "string", "maxLength": 128 },
+        "calendarEventLink": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingCode", "ownerUid", "customerName", "customerPhone", "customerEmail",
+        "customerAddress", "customerCity", "motorModel", "plateNumber", "orderType",
+        "serviceId", "serviceName", "servicePriceLabel", "notes", "scheduledDate",
+        "scheduledTime", "status", "progressPercent", "courierIn", "resiIn",
+        "shippingInStatus", "courierOut", "resiOut", "shippingOutStatus",
+        "mechanicNote", "estimatedDone", "createdAt", "updatedAt"
+      ]
+    },
+    "PublicTracking": {
+      "title": "PublicTracking",
+      "description": "Ringkasan pelacakan non-PII yang dapat diakses berdasarkan kode booking untuk cek status real-time tanpa membocorkan data pribadi.",
+      "type": "object",
+      "properties": {
+        "bookingCode": { "type": "string", "pattern": "^[A-Z0-9\\-]{6,20}$", "minLength": 6, "maxLength": 20 },
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "motorModel": { "type": "string", "maxLength": 100 },
+        "orderType": { "type": "string", "enum": ["onsite", "out_of_town"], "maxLength": 20 },
+        "serviceName": { "type": "string", "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "menunggu_konfirmasi",
+            "terjadwal",
+            "menunggu_pengiriman",
+            "paket_dikirim",
+            "paket_diterima",
+            "inspeksi_awal",
+            "proses_pengerjaan",
+            "uji_dyno_qc",
+            "siap_diambil",
+            "siap_kirim_balik",
+            "dikirim_balik",
+            "selesai",
+            "dibatalkan"
+          ],
+          "maxLength": 32
+        },
+        "progressPercent": { "type": "number" },
+        "courierIn": { "type": "string", "maxLength": 60 },
+        "resiIn": { "type": "string", "maxLength": 64 },
+        "shippingInStatus": { "type": "string", "maxLength": 120 },
+        "courierOut": { "type": "string", "maxLength": 60 },
+        "resiOut": { "type": "string", "maxLength": 64 },
+        "shippingOutStatus": { "type": "string", "maxLength": 120 },
+        "scheduledDate": { "type": "string", "maxLength": 20 },
+        "scheduledTime": { "type": "string", "maxLength": 16 },
+        "mechanicNote": { "type": "string", "maxLength": 400 },
+        "estimatedDone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingCode", "orderId", "ownerUid", "motorModel", "orderType",
+        "serviceName", "status", "progressPercent", "courierIn", "resiIn",
+        "shippingInStatus", "courierOut", "resiOut", "shippingOutStatus",
+        "scheduledDate", "scheduledTime", "mechanicNote", "estimatedDone", "updatedAt"
+      ]
+    },
+    "TimelineEvent": {
+      "title": "TimelineEvent",
+      "description": "Catatan riwayat progres pengerjaan atau pengiriman pada satu order.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "detail": { "type": "string", "maxLength": 320 },
+        "status": { "type": "string", "maxLength": 32 },
+        "actorRole": { "type": "string", "enum": ["customer", "admin", "system"], "maxLength": 16 },
+        "ownerUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "detail", "status", "actorRole", "ownerUid", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notifikasi real-time untuk pelanggan saat status servis atau nomor resi diperbarui.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 20 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 320 },
+        "type": { "type": "string", "enum": ["booking", "status", "shipping_in", "shipping_out"], "maxLength": 24 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "orderId", "bookingCode", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Ulasan pelanggan bengkel yang ditampilkan di halaman profil.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "motorModel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "serviceType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "outcome": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "authorName", "motorModel", "city", "serviceType", "rating", "comment", "outcome", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Daftar UID admin bengkel.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "addedAt"]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Kode voucher potongan harga yang dibuat admin dan opsional ditampilkan di halaman Booking sebagai promo.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9\\-]{4,24}$", "minLength": 4, "maxLength": 24 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 180 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"], "maxLength": 16 },
+        "discountValue": { "type": "number" },
+        "minOrderNote": { "type": "string", "maxLength": 100 },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 16 },
+        "isActive": { "type": "boolean" },
+        "showOnBooking": { "type": "boolean" },
+        "createdBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code", "title", "description", "discountType", "discountValue",
+        "minOrderNote", "maxUses", "usedCount", "expiresAt", "isActive",
+        "showOnBooking", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Pengaturan tampilan website (tema, layout template, gaya sudut, warna aksen), label menu, visibilitas halaman/seksi, teks konten & tombol, serta URL gambar.",
+      "type": "object",
+      "properties": {
+        "themePreset": { "type": "string", "enum": ["stone_copper", "obsidian_amber", "slate_cobalt", "ivory_pine"], "maxLength": 24 },
+        "layoutTemplate": { "type": "string", "enum": ["editorial_split", "centered_showcase", "compact_industrial"], "maxLength": 24 },
+        "cornerStyle": { "type": "string", "enum": ["sharp", "rounded", "soft"], "maxLength": 16 },
+        "customAccentHex": { "type": "string", "pattern": "^(#[0-9A-Fa-f]{6})?$", "maxLength": 7 },
+        "brandName": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "navLabels": {
+          "type": "object",
+          "properties": {
+            "beranda": { "type": "string", "minLength": 1, "maxLength": 24 },
+            "layanan": { "type": "string", "minLength": 1, "maxLength": 24 },
+            "booking": { "type": "string", "minLength": 1, "maxLength": 24 },
+            "dashboard": { "type": "string", "minLength": 1, "maxLength": 24 },
+            "ctaButton": { "type": "string", "minLength": 1, "maxLength": 24 }
+          },
+          "required": ["beranda", "layanan", "booking", "dashboard", "ctaButton"]
+        },
+        "visiblePages": {
+          "type": "object",
+          "properties": {
+            "layanan": { "type": "boolean" },
+            "booking": { "type": "boolean" },
+            "dashboard": { "type": "boolean" }
+          },
+          "required": ["layanan", "booking", "dashboard"]
+        },
+        "sections": {
+          "type": "object",
+          "properties": {
+            "quickTrack": { "type": "boolean" },
+            "services": { "type": "boolean" },
+            "outOfTown": { "type": "boolean" },
+            "portfolio": { "type": "boolean" },
+            "testimonials": { "type": "boolean" },
+            "ctaBanner": { "type": "boolean" }
+          },
+          "required": ["quickTrack", "services", "outOfTown", "portfolio", "testimonials", "ctaBanner"]
+        },
+        "copy": {
+          "type": "object",
+          "properties": {
+            "heroTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+            "heroSubtitle": { "type": "string", "maxLength": 320 },
+            "heroPrimaryCta": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "heroSecondaryCta": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "heroWaLinkLabel": { "type": "string", "maxLength": 40 },
+            "servicesKicker": { "type": "string", "maxLength": 40 },
+            "servicesTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+            "outOfTownKicker": { "type": "string", "maxLength": 40 },
+            "outOfTownTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+            "outOfTownSubtitle": { "type": "string", "maxLength": 320 },
+            "outOfTownCta": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "portfolioKicker": { "type": "string", "maxLength": 40 },
+            "portfolioTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+            "testimonialsKicker": { "type": "string", "maxLength": 40 },
+            "testimonialsTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+            "ctaBannerTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+            "ctaBannerPrimary": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "ctaBannerSecondary": { "type": "string", "minLength": 1, "maxLength": 40 }
+          },
+          "required": [
+            "heroTitle", "heroSubtitle", "heroPrimaryCta", "heroSecondaryCta", "heroWaLinkLabel",
+            "servicesKicker", "servicesTitle", "outOfTownKicker", "outOfTownTitle",
+            "outOfTownSubtitle", "outOfTownCta", "portfolioKicker", "portfolioTitle",
+            "testimonialsKicker", "testimonialsTitle", "ctaBannerTitle", "ctaBannerPrimary", "ctaBannerSecondary"
+          ]
+        },
+        "images": {
+          "type": "object",
+          "properties": {
+            "heroDyno": { "type": "string", "maxLength": 400 },
+            "ecuTuning": { "type": "string", "maxLength": 400 },
+            "customMod": { "type": "string", "maxLength": 400 },
+            "engineRebuild": { "type": "string", "maxLength": 400 },
+            "outOfTownCrate": { "type": "string", "maxLength": 400 }
+          },
+          "required": ["heroDyno", "ecuTuning", "customMod", "engineRebuild", "outOfTownCrate"]
+        },
+        "header": {
+          "type": "object",
+          "properties": {
+            "showAnnouncementBar": { "type": "boolean" },
+            "announcementText": { "type": "string", "maxLength": 140 },
+            "isSticky": { "type": "boolean" },
+            "showCtaButton": { "type": "boolean" },
+            "logoUrl": { "type": "string", "maxLength": 400 }
+          },
+          "required": ["showAnnouncementBar", "announcementText", "isSticky", "showCtaButton", "logoUrl"]
+        },
+        "footer": {
+          "type": "object",
+          "properties": {
+            "description": { "type": "string", "maxLength": 240 },
+            "pagesHeading": { "type": "string", "maxLength": 40 },
+            "contactHeading": { "type": "string", "maxLength": 40 },
+            "waLinkLabel": { "type": "string", "maxLength": 60 },
+            "copyrightText": { "type": "string", "maxLength": 120 },
+            "bottomTagline": { "type": "string", "maxLength": 100 },
+            "showAdminLink": { "type": "boolean" },
+            "instagramUrl": { "type": "string", "maxLength": 200 },
+            "tiktokUrl": { "type": "string", "maxLength": 200 },
+            "youtubeUrl": { "type": "string", "maxLength": 200 }
+          },
+          "required": [
+            "description", "pagesHeading", "contactHeading", "waLinkLabel",
+            "copyrightText", "bottomTagline", "showAdminLink",
+            "instagramUrl", "tiktokUrl", "youtubeUrl"
+          ]
+        },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 }
+      },
+      "required": [
+        "themePreset", "layoutTemplate", "cornerStyle", "customAccentHex", "brandName",
+        "navLabels", "visiblePages", "sections", "copy", "images", "updatedAt", "updatedBy"
+      ]
+    },
+    "SiteMedia": {
+      "title": "SiteMedia",
+      "description": "Aset logo atau foto website yang diunggah admin dalam bentuk terkompresi ramah web.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["logo", "heroDyno", "ecuTuning", "customMod", "engineRebuild", "outOfTownCrate"], "maxLength": 24 },
+        "dataUrl": { "type": "string", "maxLength": 650000 },
+        "mimeType": { "type": "string", "enum": ["image/webp", "image/jpeg", "image/png"], "maxLength": 24 },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "sizeBytes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 }
+      },
+      "required": ["id", "dataUrl", "mimeType", "width", "height", "sizeBytes", "updatedAt", "updatedBy"]
+    },
+    "AdminEmail": {
+      "title": "AdminEmail",
+      "description": "Daftar alamat Gmail yang diizinkan masuk sebagai co-admin Panel Bengkel.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["owner", "admin"], "maxLength": 16 },
+        "addedBy": { "type": "string", "maxLength": 120 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "addedBy", "addedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Paket layanan bengkel yang tampil di halaman Layanan, Booking, dan sorotan Beranda.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9\\-]{2,64}$", "maxLength": 64 },
+        "category": { "type": "string", "enum": ["Tuning & ECU", "Mesin & Bore Up", "Custom Modifikasi", "Paket Luar Kota"], "maxLength": 40 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "priceLabel": { "type": "string", "maxLength": 60 },
+        "durationLabel": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "includes": { "type": "array" },
+        "supportsOutOfTown": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 }
+      },
+      "required": [
+        "id", "category", "name", "priceLabel", "durationLabel", "summary",
+        "includes", "supportsOutOfTown", "featured", "isActive", "sortOrder", "updatedAt", "updatedBy"
+      ]
+    },
+    "IntegrationConfig": {
+      "title": "IntegrationConfig",
+      "description": "Pengaturan integrasi Google Calendar dan Google Sheets khusus admin.",
+      "type": "object",
+      "properties": {
+        "calendarId": { "type": "string", "maxLength": 256 },
+        "calendarName": { "type": "string", "maxLength": 160 },
+        "inviteBothAdmins": { "type": "boolean" },
+        "autoSyncCalendar": { "type": "boolean" },
+        "spreadsheetId": { "type": "string", "maxLength": 128 },
+        "spreadsheetTitle": { "type": "string", "maxLength": 200 },
+        "spreadsheetUrl": { "type": "string", "maxLength": 400 },
+        "lastCalendarSyncAt": { "type": "string", "format": "date-time" },
+        "lastSheetExportAt": { "type": "string", "format": "date-time" },
+        "lastSheetBookingCount": { "type": "number" },
+        "lastSheetCustomerCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 }
+      },
+      "required": [
+        "calendarId", "calendarName", "inviteBothAdmins", "autoSyncCalendar",
+        "spreadsheetId", "spreadsheetTitle", "spreadsheetUrl", "updatedAt", "updatedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/workshop_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkshopSettings" },
+      "description": "Pengaturan operasional bengkel (status buka/tutup, jam, nomor WA, alamat)."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Katalog layanan bengkel yang dikelola dari panel admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Dokumen booking order pelanggan berisi PII, hanya untuk pemilik order dan admin."
+    },
+    "/orders/{orderId}/timeline/{eventId}": {
+      "schema": { "$ref": "#/entities/TimelineEvent" },
+      "description": "Riwayat detail status & pengiriman pada order tertentu."
+    },
+    "/public_tracking/{bookingCode}": {
+      "schema": { "$ref": "#/entities/PublicTracking" },
+      "description": "Snapshot status non-PII yang dapat dicek per kode booking tanpa autentikasi."
+    },
+    "/public_tracking/{bookingCode}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/TimelineEvent" },
+      "description": "Riwayat non-PII yang selaras dengan snapshot pelacakan publik."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Notifikasi real-time per pelanggan."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Ulasan pelanggan yang tampil di halaman depan."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Registri admin bengkel."
+    },
+    "/admin_emails/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminEmail" },
+      "description": "Registri Gmail co-admin yang dapat login dengan Google Sign-In."
+    },
+    "/vouchers/{voucherCode}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "Voucher potongan harga yang dibuat dari panel admin."
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Konfigurasi tampilan website, konten, label tombol, menu, foto, layout template, dan tema."
+    },
+    "/site_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/SiteMedia" },
+      "description": "Logo dan foto website yang diunggah dan dikompresi otomatis dari panel admin."
+    },
+    "/integration_config/{configId}": {
+      "schema": { "$ref": "#/entities/IntegrationConfig" },
+      "description": "Konfigurasi integrasi Google Calendar & Google Sheets khusus admin bengkel."
+    }
+  }
+}

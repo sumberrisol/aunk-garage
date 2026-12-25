@@ -1,0 +1,783 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBookingCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 20 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidVoucherCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 24 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidAdminEmailId(emailId) {
+      return emailId is string && emailId.size() >= 5 && emailId.size() <= 120
+        && emailId.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email.lower() == 'sahrul.habibi645@gmail.com' ||
+        request.auth.token.email.lower() == 'iqbal.kerja@gmail.com'
+      );
+    }
+
+    function isValidStatus(status) {
+      return status is string && status.size() <= 32 && status in [
+        'menunggu_konfirmasi',
+        'terjadwal',
+        'menunggu_pengiriman',
+        'paket_dikirim',
+        'paket_diterima',
+        'inspeksi_awal',
+        'proses_pengerjaan',
+        'uji_dyno_qc',
+        'siap_diambil',
+        'siap_kirim_balik',
+        'dikirim_balik',
+        'selesai',
+        'dibatalkan'
+      ];
+    }
+
+    function isTerminalStatus(status) {
+      return status in ['selesai', 'dibatalkan'];
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidWorkshopSettings(data) {
+      return data.keys().hasAll([
+        'isOpenOverride', 'openTime', 'closeTime', 'openDays',
+        'whatsappNumber', 'address', 'city', 'announcement',
+        'updatedAt', 'updatedBy'
+      ]) && data.keys().hasOnly([
+        'isOpenOverride', 'openTime', 'closeTime', 'openDays',
+        'whatsappNumber', 'address', 'city', 'announcement',
+        'mapLat', 'mapLng', 'updatedAt', 'updatedBy'
+      ])
+      && data.isOpenOverride is string && data.isOpenOverride.size() <= 16 && data.isOpenOverride in ['auto', 'open', 'closed']
+      && data.openTime is string && data.openTime.size() == 5 && data.openTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+      && data.closeTime is string && data.closeTime.size() == 5 && data.closeTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+      && data.openDays is string && data.openDays.size() >= 2 && data.openDays.size() <= 80
+      && data.whatsappNumber is string && data.whatsappNumber.size() >= 10 && data.whatsappNumber.size() <= 15 && data.whatsappNumber.matches('^[0-9]{10,15}$')
+      && data.address is string && data.address.size() >= 5 && data.address.size() <= 240
+      && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+      && data.announcement is string && data.announcement.size() <= 200
+      && (!('mapLat' in data) || (data.mapLat is string && data.mapLat.size() <= 24 && data.mapLat.matches('^$|^-?[0-9]{1,2}(\\.[0-9]{1,10})?$')))
+      && (!('mapLng' in data) || (data.mapLng is string && data.mapLng.size() <= 24 && data.mapLng.matches('^$|^-?[0-9]{1,3}(\\.[0-9]{1,10})?$')))
+      && data.updatedAt is timestamp
+      && data.updatedBy is string && isValidId(data.updatedBy);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'bookingCode', 'ownerUid', 'customerName', 'customerPhone', 'customerEmail',
+        'customerAddress', 'customerCity', 'motorModel', 'plateNumber', 'orderType',
+        'serviceId', 'serviceName', 'servicePriceLabel', 'notes', 'scheduledDate',
+        'scheduledTime', 'status', 'progressPercent', 'courierIn', 'resiIn',
+        'shippingInStatus', 'courierOut', 'resiOut', 'shippingOutStatus',
+        'mechanicNote', 'estimatedDone', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'bookingCode', 'ownerUid', 'customerName', 'customerPhone', 'customerEmail',
+        'customerAddress', 'customerCity', 'motorModel', 'plateNumber', 'orderType',
+        'serviceId', 'serviceName', 'servicePriceLabel', 'notes', 'scheduledDate',
+        'scheduledTime', 'status', 'progressPercent', 'courierIn', 'resiIn',
+        'shippingInStatus', 'courierOut', 'resiOut', 'shippingOutStatus',
+        'mechanicNote', 'estimatedDone', 'voucherCode', 'discountLabel',
+        'calendarEventId', 'calendarEventLink', 'createdAt', 'updatedAt'
+      ])
+      && isValidBookingCode(data.bookingCode)
+      && isValidId(data.ownerUid)
+      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80
+      && data.customerPhone is string && data.customerPhone.size() >= 8 && data.customerPhone.size() <= 20 && data.customerPhone.matches('^[0-9+\\-\\s]{8,20}$')
+      && data.customerEmail is string && data.customerEmail.size() <= 120
+      && data.customerAddress is string && data.customerAddress.size() <= 280
+      && data.customerCity is string && data.customerCity.size() <= 80
+      && data.motorModel is string && data.motorModel.size() >= 2 && data.motorModel.size() <= 100
+      && data.plateNumber is string && data.plateNumber.size() <= 20
+      && data.orderType is string && data.orderType.size() <= 20 && data.orderType in ['onsite', 'out_of_town']
+      && data.serviceId is string && isValidId(data.serviceId) && data.serviceId.size() <= 64
+      && data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 120
+      && data.servicePriceLabel is string && data.servicePriceLabel.size() <= 60
+      && data.notes is string && data.notes.size() <= 600
+      && data.scheduledDate is string && data.scheduledDate.size() <= 20
+      && data.scheduledTime is string && data.scheduledTime.size() <= 16
+      && isValidStatus(data.status)
+      && data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100
+      && data.courierIn is string && data.courierIn.size() <= 60
+      && data.resiIn is string && data.resiIn.size() <= 64
+      && data.shippingInStatus is string && data.shippingInStatus.size() <= 120
+      && data.courierOut is string && data.courierOut.size() <= 60
+      && data.resiOut is string && data.resiOut.size() <= 64
+      && data.shippingOutStatus is string && data.shippingOutStatus.size() <= 120
+      && data.mechanicNote is string && data.mechanicNote.size() <= 400
+      && data.estimatedDone is string && data.estimatedDone.size() <= 40
+      && (!('voucherCode' in data) || (data.voucherCode is string && data.voucherCode.size() <= 24))
+      && (!('discountLabel' in data) || (data.discountLabel is string && data.discountLabel.size() <= 80))
+      && (!('calendarEventId' in data) || (data.calendarEventId is string && data.calendarEventId.size() <= 128))
+      && (!('calendarEventLink' in data) || (data.calendarEventLink is string && data.calendarEventLink.size() <= 300))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll([
+        'code', 'title', 'description', 'discountType', 'discountValue',
+        'minOrderNote', 'maxUses', 'usedCount', 'expiresAt', 'isActive',
+        'showOnBooking', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'code', 'title', 'description', 'discountType', 'discountValue',
+        'minOrderNote', 'maxUses', 'usedCount', 'expiresAt', 'isActive',
+        'showOnBooking', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && isValidVoucherCode(data.code)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+      && data.description is string && data.description.size() <= 180
+      && data.discountType is string && data.discountType.size() <= 16 && data.discountType in ['percent', 'fixed']
+      && data.discountValue is number && (
+        (data.discountType == 'percent' && data.discountValue >= 1 && data.discountValue <= 100) ||
+        (data.discountType == 'fixed' && data.discountValue >= 1000 && data.discountValue <= 50000000)
+      )
+      && data.minOrderNote is string && data.minOrderNote.size() <= 100
+      && data.maxUses is number && data.maxUses >= 0 && data.maxUses <= 100000
+      && data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 100000
+      && data.expiresAt is string && data.expiresAt.size() <= 16
+      && data.isActive is bool
+      && data.showOnBooking is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicTracking(data) {
+      return data.keys().hasAll([
+        'bookingCode', 'orderId', 'ownerUid', 'motorModel', 'orderType',
+        'serviceName', 'status', 'progressPercent', 'courierIn', 'resiIn',
+        'shippingInStatus', 'courierOut', 'resiOut', 'shippingOutStatus',
+        'scheduledDate', 'scheduledTime', 'mechanicNote', 'estimatedDone', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'bookingCode', 'orderId', 'ownerUid', 'motorModel', 'orderType',
+        'serviceName', 'status', 'progressPercent', 'courierIn', 'resiIn',
+        'shippingInStatus', 'courierOut', 'resiOut', 'shippingOutStatus',
+        'scheduledDate', 'scheduledTime', 'mechanicNote', 'estimatedDone', 'updatedAt'
+      ])
+      && isValidBookingCode(data.bookingCode)
+      && isValidId(data.orderId)
+      && isValidId(data.ownerUid)
+      && data.motorModel is string && data.motorModel.size() <= 100
+      && data.orderType is string && data.orderType.size() <= 20 && data.orderType in ['onsite', 'out_of_town']
+      && data.serviceName is string && data.serviceName.size() <= 120
+      && isValidStatus(data.status)
+      && data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100
+      && data.courierIn is string && data.courierIn.size() <= 60
+      && data.resiIn is string && data.resiIn.size() <= 64
+      && data.shippingInStatus is string && data.shippingInStatus.size() <= 120
+      && data.courierOut is string && data.courierOut.size() <= 60
+      && data.resiOut is string && data.resiOut.size() <= 64
+      && data.shippingOutStatus is string && data.shippingOutStatus.size() <= 120
+      && data.scheduledDate is string && data.scheduledDate.size() <= 20
+      && data.scheduledTime is string && data.scheduledTime.size() <= 16
+      && data.mechanicNote is string && data.mechanicNote.size() <= 400
+      && data.estimatedDone is string && data.estimatedDone.size() <= 40
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTimelineEvent(data) {
+      return data.keys().hasAll([
+        'title', 'detail', 'status', 'actorRole', 'ownerUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'title', 'detail', 'status', 'actorRole', 'ownerUid', 'createdAt'
+      ])
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+      && data.detail is string && data.detail.size() <= 320
+      && isValidStatus(data.status)
+      && data.actorRole is string && data.actorRole.size() <= 16 && data.actorRole in ['customer', 'admin', 'system']
+      && isValidId(data.ownerUid)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+        'recipientUid', 'orderId', 'bookingCode', 'title', 'message', 'type', 'isRead', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'recipientUid', 'orderId', 'bookingCode', 'title', 'message', 'type', 'isRead', 'createdAt'
+      ])
+      && isValidId(data.recipientUid)
+      && isValidId(data.orderId)
+      && isValidBookingCode(data.bookingCode)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+      && data.message is string && data.message.size() >= 2 && data.message.size() <= 320
+      && data.type is string && data.type.size() <= 24 && data.type in ['booking', 'status', 'shipping_in', 'shipping_out']
+      && data.isRead is bool
+      && data.createdAt is timestamp;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'authorName', 'motorModel', 'city', 'serviceType', 'rating', 'comment', 'outcome', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerUid', 'authorName', 'motorModel', 'city', 'serviceType', 'rating', 'comment', 'outcome', 'createdAt'
+      ])
+      && isValidId(data.ownerUid)
+      && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+      && data.motorModel is string && data.motorModel.size() >= 2 && data.motorModel.size() <= 80
+      && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+      && data.serviceType is string && data.serviceType.size() >= 2 && data.serviceType.size() <= 80
+      && data.rating is number && data.rating >= 1 && data.rating <= 5
+      && data.comment is string && data.comment.size() >= 10 && data.comment.size() <= 500
+      && data.outcome is string && data.outcome.size() <= 120
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'addedAt'])
+      && data.keys().hasOnly(['email', 'addedAt'])
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+      && data.addedAt is timestamp;
+    }
+
+    function isReqText(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptText(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidSiteNavLabels(nav) {
+      return nav is map
+        && nav.size() == 5
+        && nav.keys().hasOnly(['beranda', 'layanan', 'booking', 'dashboard', 'ctaButton'])
+        && isReqText(nav.beranda, 1, 24)
+        && isReqText(nav.layanan, 1, 24)
+        && isReqText(nav.booking, 1, 24)
+        && isReqText(nav.dashboard, 1, 24)
+        && isReqText(nav.ctaButton, 1, 24);
+    }
+
+    function isValidSiteVisibility(vp, sec) {
+      return vp is map
+        && vp.size() == 3
+        && vp.keys().hasOnly(['layanan', 'booking', 'dashboard'])
+        && vp.layanan is bool && vp.booking is bool && vp.dashboard is bool
+        && sec is map
+        && sec.size() == 6
+        && sec.keys().hasOnly(['quickTrack', 'services', 'outOfTown', 'portfolio', 'testimonials', 'ctaBanner'])
+        && sec.quickTrack is bool && sec.services is bool && sec.outOfTown is bool
+        && sec.portfolio is bool && sec.testimonials is bool && sec.ctaBanner is bool;
+    }
+
+    function isValidSiteCopyHeroAndShipping(c) {
+      return isReqText(c.heroTitle, 2, 120)
+        && isOptText(c.heroSubtitle, 320)
+        && isReqText(c.heroPrimaryCta, 1, 40)
+        && isReqText(c.heroSecondaryCta, 1, 40)
+        && isOptText(c.heroWaLinkLabel, 40)
+        && isOptText(c.outOfTownKicker, 40)
+        && isReqText(c.outOfTownTitle, 2, 120)
+        && isOptText(c.outOfTownSubtitle, 320)
+        && isReqText(c.outOfTownCta, 1, 40);
+    }
+
+    function isValidSiteCopySections(c) {
+      return isOptText(c.servicesKicker, 40)
+        && isReqText(c.servicesTitle, 2, 120)
+        && isOptText(c.portfolioKicker, 40)
+        && isReqText(c.portfolioTitle, 2, 120)
+        && isOptText(c.testimonialsKicker, 40)
+        && isReqText(c.testimonialsTitle, 2, 120)
+        && isReqText(c.ctaBannerTitle, 2, 120)
+        && isReqText(c.ctaBannerPrimary, 1, 40)
+        && isReqText(c.ctaBannerSecondary, 1, 40);
+    }
+
+    function isValidSiteCopy(c) {
+      return c is map
+        && c.size() == 18
+        && c.keys().hasOnly([
+          'heroTitle', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta', 'heroWaLinkLabel',
+          'servicesKicker', 'servicesTitle', 'outOfTownKicker', 'outOfTownTitle',
+          'outOfTownSubtitle', 'outOfTownCta', 'portfolioKicker', 'portfolioTitle',
+          'testimonialsKicker', 'testimonialsTitle', 'ctaBannerTitle', 'ctaBannerPrimary', 'ctaBannerSecondary'
+        ])
+        && isValidSiteCopyHeroAndShipping(c)
+        && isValidSiteCopySections(c);
+    }
+
+    function isValidSiteImages(img) {
+      return img is map
+        && img.size() == 5
+        && img.keys().hasOnly(['heroDyno', 'ecuTuning', 'customMod', 'engineRebuild', 'outOfTownCrate'])
+        && isOptText(img.heroDyno, 400)
+        && isOptText(img.ecuTuning, 400)
+        && isOptText(img.customMod, 400)
+        && isOptText(img.engineRebuild, 400)
+        && isOptText(img.outOfTownCrate, 400);
+    }
+
+    function isValidSiteHeader(h) {
+      return h is map
+        && h.size() == 5
+        && h.keys().hasOnly(['showAnnouncementBar', 'announcementText', 'isSticky', 'showCtaButton', 'logoUrl'])
+        && h.showAnnouncementBar is bool
+        && isOptText(h.announcementText, 140)
+        && h.isSticky is bool
+        && h.showCtaButton is bool
+        && isOptText(h.logoUrl, 400);
+    }
+
+    function isValidSiteFooter(f) {
+      return f is map
+        && f.size() == 10
+        && f.keys().hasOnly([
+          'description', 'pagesHeading', 'contactHeading', 'waLinkLabel',
+          'copyrightText', 'bottomTagline', 'showAdminLink',
+          'instagramUrl', 'tiktokUrl', 'youtubeUrl'
+        ])
+        && isOptText(f.description, 240)
+        && isOptText(f.pagesHeading, 40)
+        && isOptText(f.contactHeading, 40)
+        && isOptText(f.waLinkLabel, 60)
+        && isOptText(f.copyrightText, 120)
+        && isOptText(f.bottomTagline, 100)
+        && f.showAdminLink is bool
+        && isOptText(f.instagramUrl, 200)
+        && isOptText(f.tiktokUrl, 200)
+        && isOptText(f.youtubeUrl, 200);
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+        'themePreset', 'layoutTemplate', 'cornerStyle', 'customAccentHex', 'brandName',
+        'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'updatedAt', 'updatedBy'
+      ]) && data.keys().hasOnly([
+        'themePreset', 'layoutTemplate', 'cornerStyle', 'customAccentHex', 'brandName',
+        'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'header', 'footer', 'updatedAt', 'updatedBy'
+      ])
+      && data.themePreset in ['stone_copper', 'obsidian_amber', 'slate_cobalt', 'ivory_pine']
+      && data.layoutTemplate in ['editorial_split', 'centered_showcase', 'compact_industrial']
+      && data.cornerStyle in ['sharp', 'rounded', 'soft']
+      && isOptText(data.customAccentHex, 7)
+      && (data.customAccentHex == '' || data.customAccentHex.matches('^#[0-9A-Fa-f]{6}$'))
+      && isReqText(data.brandName, 2, 40)
+      && isValidSiteNavLabels(data.navLabels)
+      && isValidSiteVisibility(data.visiblePages, data.sections)
+      && isValidSiteCopy(data.copy)
+      && isValidSiteImages(data.images)
+      && (!('header' in data) || isValidSiteHeader(data.header))
+      && (!('footer' in data) || isValidSiteFooter(data.footer))
+      && data.updatedAt is timestamp
+      && data.updatedBy is string && isValidId(data.updatedBy);
+    }
+
+    function isValidMediaId(mediaId) {
+      return mediaId in ['logo', 'heroDyno', 'ecuTuning', 'customMod', 'engineRebuild', 'outOfTownCrate'];
+    }
+
+    function isValidSiteMedia(data) {
+      return data.keys().hasAll(['id', 'dataUrl', 'mimeType', 'width', 'height', 'sizeBytes', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['id', 'dataUrl', 'mimeType', 'width', 'height', 'sizeBytes', 'updatedAt', 'updatedBy'])
+        && isValidMediaId(data.id)
+        && data.dataUrl is string && data.dataUrl.size() >= 32 && data.dataUrl.size() <= 650000
+        && data.dataUrl.matches('^data:image/(webp|jpeg|png);base64,.+$')
+        && data.mimeType in ['image/webp', 'image/jpeg', 'image/png']
+        && data.width is number && data.width >= 1 && data.width <= 4096
+        && data.height is number && data.height >= 1 && data.height <= 4096
+        && data.sizeBytes is number && data.sizeBytes >= 100 && data.sizeBytes <= 500000
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && isValidId(data.updatedBy);
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+        'id', 'category', 'name', 'priceLabel', 'durationLabel', 'summary',
+        'includes', 'supportsOutOfTown', 'featured', 'isActive', 'sortOrder', 'updatedAt', 'updatedBy'
+      ]) && data.keys().hasOnly([
+        'id', 'category', 'name', 'priceLabel', 'durationLabel', 'summary',
+        'includes', 'supportsOutOfTown', 'featured', 'isActive', 'sortOrder', 'updatedAt', 'updatedBy'
+      ])
+      && isValidId(data.id) && data.id.size() >= 2 && data.id.size() <= 64
+      && data.category is string && data.category in ['Tuning & ECU', 'Mesin & Bore Up', 'Custom Modifikasi', 'Paket Luar Kota']
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.priceLabel is string && data.priceLabel.size() >= 1 && data.priceLabel.size() <= 60
+      && data.durationLabel is string && data.durationLabel.size() >= 1 && data.durationLabel.size() <= 40
+      && data.summary is string && data.summary.size() <= 400
+      && data.includes is list && data.includes.size() <= 12
+      && data.supportsOutOfTown is bool
+      && data.featured is bool
+      && data.isActive is bool
+      && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 999
+      && data.updatedAt is timestamp
+      && data.updatedBy is string && isValidId(data.updatedBy);
+    }
+
+    function isValidIntegrationConfig(data) {
+      return data.keys().hasAll([
+        'calendarId', 'calendarName', 'inviteBothAdmins', 'autoSyncCalendar',
+        'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl', 'updatedAt', 'updatedBy'
+      ]) && data.keys().hasOnly([
+        'calendarId', 'calendarName', 'inviteBothAdmins', 'autoSyncCalendar',
+        'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+        'lastCalendarSyncAt', 'lastSheetExportAt',
+        'lastSheetBookingCount', 'lastSheetCustomerCount',
+        'updatedAt', 'updatedBy'
+      ])
+      && isOptText(data.calendarId, 256)
+      && isOptText(data.calendarName, 160)
+      && data.inviteBothAdmins is bool
+      && data.autoSyncCalendar is bool
+      && isOptText(data.spreadsheetId, 128)
+      && isOptText(data.spreadsheetTitle, 200)
+      && isOptText(data.spreadsheetUrl, 400)
+      && (!('spreadsheetUrl' in data) || data.spreadsheetUrl == '' || data.spreadsheetUrl.matches('^https://.*$'))
+      && (!('lastCalendarSyncAt' in data) || data.lastCalendarSyncAt is timestamp)
+      && (!('lastSheetExportAt' in data) || data.lastSheetExportAt is timestamp)
+      && (!('lastSheetBookingCount' in data) || (data.lastSheetBookingCount is number && data.lastSheetBookingCount >= 0 && data.lastSheetBookingCount <= 100000))
+      && (!('lastSheetCustomerCount' in data) || (data.lastSheetCustomerCount is number && data.lastSheetCustomerCount >= 0 && data.lastSheetCustomerCount <= 100000))
+      && data.updatedAt is timestamp
+      && data.updatedBy is string && isValidId(data.updatedBy);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /admins/{uid} {
+      allow get: if isAdmin() && isValidId(uid);
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /admin_emails/{emailId} {
+      allow get: if isAdmin() && isValidAdminEmailId(emailId);
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /workshop_settings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if false;
+      allow create: if isAdmin()
+        && settingId == 'main'
+        && isValidWorkshopSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && settingId == 'main'
+        && isValidWorkshopSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'isOpenOverride', 'openTime', 'closeTime', 'openDays',
+          'whatsappNumber', 'address', 'city', 'announcement',
+          'mapLat', 'mapLng', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().courierOut == ''
+        && incoming().resiOut == ''
+        && incoming().shippingOutStatus == ''
+        && incoming().mechanicNote == ''
+        && incoming().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
+        && existsAfter(/databases/$(database)/documents/public_tracking/$(incoming().bookingCode));
+      allow update: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().bookingCode == existing().bookingCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerUid == request.auth.uid
+            && !isTerminalStatus(existing().status)
+            && (
+              (
+                existing().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'courierIn', 'resiIn', 'shippingInStatus', 'status', 'progressPercent', 'updatedAt'
+                ])
+                && incoming().status in ['menunggu_pengiriman', 'paket_dikirim']
+                && incoming().progressPercent <= 25
+                && existsAfter(/databases/$(database)/documents/public_tracking/$(incoming().bookingCode))
+              ) || (
+                incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+
+      match /timeline/{eventId} {
+        allow get: if isSignedIn() && isValidId(orderId) && isValidId(eventId) && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.ownerUid == request.auth.uid || isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.ownerUid == request.auth.uid || isAdmin()
+        );
+        allow create: if isVerified()
+          && isValidId(orderId)
+          && isValidId(eventId)
+          && isValidTimelineEvent(incoming())
+          && incoming().createdAt == request.time
+          && (
+            (isAdmin() && incoming().actorRole in ['admin', 'system']) ||
+            (
+              getAfter(/databases/$(database)/documents/orders/$(orderId)).data.ownerUid == request.auth.uid
+              && incoming().ownerUid == request.auth.uid
+              && incoming().actorRole == 'customer'
+              && incoming().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    match /public_tracking/{bookingCode} {
+      allow get: if isValidBookingCode(bookingCode);
+      allow list: if isSignedIn() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidBookingCode(bookingCode)
+        && isValidPublicTracking(incoming())
+        && incoming().bookingCode == bookingCode
+        && incoming().ownerUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().courierOut == ''
+        && incoming().resiOut == ''
+        && incoming().shippingOutStatus == ''
+        && incoming().mechanicNote == ''
+        && incoming().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId));
+      allow update: if isVerified()
+        && isValidBookingCode(bookingCode)
+        && isValidPublicTracking(incoming())
+        && incoming().bookingCode == existing().bookingCode
+        && incoming().orderId == existing().orderId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerUid == request.auth.uid
+            && !isTerminalStatus(existing().status)
+            && existing().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'courierIn', 'resiIn', 'shippingInStatus', 'status', 'progressPercent', 'updatedAt'
+            ])
+            && incoming().status in ['menunggu_pengiriman', 'paket_dikirim']
+            && incoming().progressPercent <= 25
+          )
+        );
+      allow delete: if isAdmin() && isValidBookingCode(bookingCode);
+
+      match /events/{eventId} {
+        allow get: if isValidBookingCode(bookingCode) && isValidId(eventId);
+        allow list: if exists(/databases/$(database)/documents/public_tracking/$(bookingCode));
+        allow create: if isVerified()
+          && isValidBookingCode(bookingCode)
+          && isValidId(eventId)
+          && isValidTimelineEvent(incoming())
+          && incoming().createdAt == request.time
+          && (
+            (isAdmin() && incoming().actorRole in ['admin', 'system']) ||
+            (
+              getAfter(/databases/$(database)/documents/public_tracking/$(bookingCode)).data.ownerUid == request.auth.uid
+              && incoming().ownerUid == request.auth.uid
+              && incoming().actorRole == 'customer'
+              && incoming().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (
+        existing().recipientUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().recipientUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && incoming().isRead == false
+        && (
+          isAdmin() || (
+            incoming().recipientUid == request.auth.uid
+            && incoming().type in ['booking', 'shipping_in']
+          )
+        );
+      allow update: if isVerified()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().orderId == existing().orderId
+        && incoming().bookingCode == existing().bookingCode
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() || (
+            existing().recipientUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(notifId) && (
+        existing().recipientUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId);
+      allow list: if true;
+      allow create: if isVerified()
+        && isValidId(testimonialId)
+        && isValidTestimonial(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(testimonialId)
+        && isValidTestimonial(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName', 'motorModel', 'city', 'serviceType', 'rating', 'comment', 'outcome'
+        ]);
+      allow delete: if isVerified() && isValidId(testimonialId) && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    match /vouchers/{voucherCode} {
+      allow get: if isValidVoucherCode(voucherCode);
+      allow list: if isAdmin() || (
+        existing().isActive == true && existing().showOnBooking == true
+      );
+      allow create: if isAdmin()
+        && isValidVoucherCode(voucherCode)
+        && isValidVoucher(incoming())
+        && incoming().code == voucherCode
+        && incoming().createdBy == request.auth.uid
+        && incoming().usedCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidVoucherCode(voucherCode)
+        && isValidVoucher(incoming())
+        && incoming().code == existing().code
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().isActive == true
+            && (existing().maxUses == 0 || existing().usedCount < existing().maxUses)
+            && incoming().usedCount == existing().usedCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidVoucherCode(voucherCode);
+    }
+
+    match /site_config/{configId} {
+      allow get: if configId == 'main';
+      allow list: if false;
+      allow create: if isAdmin()
+        && configId == 'main'
+        && isValidSiteConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && configId == 'main'
+        && isValidSiteConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'themePreset', 'layoutTemplate', 'cornerStyle', 'customAccentHex', 'brandName',
+          'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'header', 'footer', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    match /site_media/{mediaId} {
+      allow get: if isValidMediaId(mediaId);
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidMediaId(mediaId)
+        && isValidSiteMedia(incoming())
+        && incoming().id == mediaId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidMediaId(mediaId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create, update: if isAdmin()
+        && isValidId(serviceId)
+        && isValidService(incoming())
+        && incoming().id == serviceId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /integration_config/{configId} {
+      allow get: if isAdmin() && configId == 'main';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && configId == 'main'
+        && isValidIntegrationConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
