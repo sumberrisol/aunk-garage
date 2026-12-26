@@ -14,7 +14,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { ADMIN_EMAIL, CO_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from './firebase';
+import { ADMIN_EMAIL, auth, CO_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from './firebase';
 import {
   DEFAULT_SITE_CONFIG,
   DEFAULT_WORKSHOP_SETTINGS,
@@ -863,6 +863,15 @@ function clampMinText(value: string | undefined | null, minLen: number, maxLen: 
 
 export async function fetchSiteConfig(): Promise<SiteConfig> {
   try {
+    const res = await fetch('/api/site-config', { cache: 'no-store' });
+    if (res.ok) {
+      const data = (await res.json()) as Partial<SiteConfig>;
+      return mergeSiteConfig(data);
+    }
+  } catch {
+    // Fall back to Firestore / defaults below
+  }
+  try {
     const snap = await getDoc(doc(db, 'site_config', 'main'));
     if (!snap.exists()) return DEFAULT_SITE_CONFIG;
     return mergeSiteConfig(snap.data() as Partial<SiteConfig>);
@@ -961,14 +970,25 @@ export async function saveSiteConfig(
       tiktokUrl: (footer.tiktokUrl || '').trim().slice(0, 200),
       youtubeUrl: (footer.youtubeUrl || '').trim().slice(0, 200),
     },
-    updatedAt: serverTimestamp(),
+    updatedAt: new Date().toISOString(),
     updatedBy: adminUid,
   };
 
-  try {
-    await setDoc(doc(db, 'site_config', 'main'), payload);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) {
+    throw new Error('Sesi login berakhir. Silakan login ulang sebagai admin.');
+  }
+  const res = await fetch('/api/site-config', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(detail.error || `Gagal menyimpan konfigurasi (HTTP ${res.status}).`);
   }
 }
 

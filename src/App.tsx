@@ -14,6 +14,7 @@ import { DEFAULT_SITE_CONFIG, DEFAULT_WORKSHOP_SETTINGS, SERVICE_CATALOG } from 
 import { auth, db, googleProvider, testConnection } from './lib/firebase';
 import {
   checkIsAdminUser,
+  fetchSiteConfig,
   fetchTestimonials,
   fetchWorkshopSettings,
   mergeSiteConfig,
@@ -128,18 +129,13 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    const unsub = onSnapshot(
-      doc(db, 'site_config', 'main'),
-      (snap) => {
-        if (snap.exists()) {
-          setSiteConfig(mergeSiteConfig(snap.data() as Partial<SiteConfig>));
-        }
-      },
-      () => {
-        // Fallback silently to DEFAULT_SITE_CONFIG
-      }
-    );
-    return unsub;
+    let active = true;
+    fetchSiteConfig().then((cfg) => {
+      if (active) setSiteConfig(cfg);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Real-time listeners for the 6 bounded uploaded image slots (public get only, no list)

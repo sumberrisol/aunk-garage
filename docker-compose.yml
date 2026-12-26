@@ -14,5 +14,11 @@ services:
       PORT: 3000
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:-}
+    volumes:
+      - aunk-data:/app/data
     ports:
       - "${HOST_PORT:-3000}:3000"
+
+volumes:
+  aunk-data:
