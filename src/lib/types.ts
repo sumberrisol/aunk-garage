@@ -175,6 +175,7 @@ export interface SiteConfig {
   cornerStyle: CornerStyle;
   customAccentHex: string;
   brandName: string;
+  titleTagline: string;
   navLabels: {
     beranda: string;
     layanan: string;

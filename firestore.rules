@@ -390,8 +390,9 @@ service cloud.firestore {
         'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'updatedAt', 'updatedBy'
       ]) && data.keys().hasOnly([
         'themePreset', 'layoutTemplate', 'cornerStyle', 'customAccentHex', 'brandName',
-        'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'header', 'footer', 'updatedAt', 'updatedBy'
+        'titleTagline', 'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'header', 'footer', 'updatedAt', 'updatedBy'
       ])
+      && (!('titleTagline' in data) || isOptText(data.titleTagline, 80))
       && data.themePreset in ['stone_copper', 'obsidian_amber', 'slate_cobalt', 'ivory_pine']
       && data.layoutTemplate in ['editorial_split', 'centered_showcase', 'compact_industrial']
       && data.cornerStyle in ['sharp', 'rounded', 'soft']
@@ -767,7 +768,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'themePreset', 'layoutTemplate', 'cornerStyle', 'customAccentHex', 'brandName',
-          'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'header', 'footer', 'updatedAt', 'updatedBy'
+          'titleTagline', 'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'header', 'footer', 'updatedAt', 'updatedBy'
         ]);
       allow delete: if isAdmin() && configId == 'main';
     }

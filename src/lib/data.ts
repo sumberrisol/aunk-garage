@@ -251,6 +251,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   cornerStyle: 'rounded',
   customAccentHex: '',
   brandName: 'AUNK GARAGE',
+  titleTagline: '— Tuning Motor & Custom Modifikasi',
   navLabels: {
     beranda: 'Beranda',
     layanan: 'Layanan',

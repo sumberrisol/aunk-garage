@@ -838,6 +838,7 @@ export function mergeSiteConfig(raw?: Partial<SiteConfig> | null): SiteConfig {
     cornerStyle: raw.cornerStyle ?? DEFAULT_SITE_CONFIG.cornerStyle,
     customAccentHex: raw.customAccentHex ?? DEFAULT_SITE_CONFIG.customAccentHex,
     brandName: raw.brandName || DEFAULT_SITE_CONFIG.brandName,
+    titleTagline: raw.titleTagline ?? DEFAULT_SITE_CONFIG.titleTagline,
     navLabels: { ...DEFAULT_SITE_CONFIG.navLabels, ...(raw.navLabels || {}) },
     visiblePages: { ...DEFAULT_SITE_CONFIG.visiblePages, ...(raw.visiblePages || {}) },
     sections: { ...DEFAULT_SITE_CONFIG.sections, ...(raw.sections || {}) },
@@ -893,6 +894,7 @@ export async function saveSiteConfig(
     cornerStyle: config.cornerStyle || d.cornerStyle,
     customAccentHex: safeAccentHex,
     brandName: clampMinText(config.brandName, 2, 40, d.brandName),
+    titleTagline: (config.titleTagline ?? d.titleTagline).trim().slice(0, 80),
     navLabels: {
       beranda: clampText(nav.beranda, 24, d.navLabels.beranda),
       layanan: clampText(nav.layanan, 24, d.navLabels.layanan),

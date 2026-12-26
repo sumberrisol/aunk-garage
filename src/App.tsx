@@ -218,7 +218,7 @@ function AppContent() {
       root.style.removeProperty('--color-accent-fg');
     }
 
-    document.title = `${siteConfig.brandName} — Tuning Motor & Custom Modifikasi`;
+    document.title = `${siteConfig.brandName}${siteConfig.titleTagline ? ` ${siteConfig.titleTagline}` : ''}`;
   }, [siteConfig]);
 
   const refreshSettings = useCallback(async () => {

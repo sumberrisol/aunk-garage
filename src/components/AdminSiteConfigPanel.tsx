@@ -601,6 +601,19 @@ export function AdminSiteConfigPanel({
                 className={inputClass}
               />
             </div>
+            <div className="mt-4">
+              <label className={labelClass}>Tagline Judul Tab Browser</label>
+              <input
+                maxLength={80}
+                value={form.titleTagline}
+                onChange={(e) => setForm({ ...form, titleTagline: e.target.value })}
+                placeholder="— Tuning Motor & Custom Modifikasi"
+                className={inputClass}
+              />
+              <p className="mt-1 text-xs text-[var(--text-ink-muted)]">
+                Muncul setelah nama brand di judul tab browser. Kosongkan jika tidak ingin tagline.
+              </p>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
