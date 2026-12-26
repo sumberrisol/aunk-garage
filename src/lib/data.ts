@@ -28,6 +28,11 @@ export const DEFAULT_WORKSHOP_SETTINGS: WorkshopSettings = {
   announcement: 'Slot dyno tuning minggu ini tersisa 4 jadwal. Layanan kirim luar kota tersedia setiap hari kerja.',
   mapLat: '',
   mapLng: '',
+  holidayStartDate: '',
+  holidayEndDate: '',
+  holidayStartTime: '',
+  holidayEndTime: '',
+  holidayNote: '',
 };
 
 export const TIME_SLOTS = ['09:00', '10:30', '13:00', '14:30', '16:00'];

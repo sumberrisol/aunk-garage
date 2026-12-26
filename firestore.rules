@@ -46,8 +46,8 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerified() && (
-        request.auth.token.email.lower() == 'sahrul.habibi645@gmail.com' ||
-        request.auth.token.email.lower() == 'iqbal.kerja@gmail.com'
+        request.auth.token.email.lower() == 'iqbal.kerja@gmail.com' ||
+        request.auth.token.email.lower() == 'sahrul.habibi645@gmail.com'
       );
     }
 
@@ -84,7 +84,9 @@ service cloud.firestore {
       ]) && data.keys().hasOnly([
         'isOpenOverride', 'openTime', 'closeTime', 'openDays',
         'whatsappNumber', 'address', 'city', 'announcement',
-        'mapLat', 'mapLng', 'updatedAt', 'updatedBy'
+        'mapLat', 'mapLng',
+        'holidayStartDate', 'holidayEndDate', 'holidayStartTime', 'holidayEndTime', 'holidayNote',
+        'updatedAt', 'updatedBy'
       ])
       && data.isOpenOverride is string && data.isOpenOverride.size() <= 16 && data.isOpenOverride in ['auto', 'open', 'closed']
       && data.openTime is string && data.openTime.size() == 5 && data.openTime.matches('^[0-2][0-9]:[0-5][0-9]$')
@@ -96,6 +98,11 @@ service cloud.firestore {
       && data.announcement is string && data.announcement.size() <= 200
       && (!('mapLat' in data) || (data.mapLat is string && data.mapLat.size() <= 24 && data.mapLat.matches('^$|^-?[0-9]{1,2}(\\.[0-9]{1,10})?$')))
       && (!('mapLng' in data) || (data.mapLng is string && data.mapLng.size() <= 24 && data.mapLng.matches('^$|^-?[0-9]{1,3}(\\.[0-9]{1,10})?$')))
+      && (!('holidayStartDate' in data) || (data.holidayStartDate is string && data.holidayStartDate.size() <= 10 && data.holidayStartDate.matches('^$|^[0-9]{4}-[0-1][0-9]-[0-3][0-9]$')))
+      && (!('holidayEndDate' in data) || (data.holidayEndDate is string && data.holidayEndDate.size() <= 10 && data.holidayEndDate.matches('^$|^[0-9]{4}-[0-1][0-9]-[0-3][0-9]$')))
+      && (!('holidayStartTime' in data) || (data.holidayStartTime is string && data.holidayStartTime.size() <= 5 && data.holidayStartTime.matches('^$|^[0-2][0-9]:[0-5][0-9]$')))
+      && (!('holidayEndTime' in data) || (data.holidayEndTime is string && data.holidayEndTime.size() <= 5 && data.holidayEndTime.matches('^$|^[0-2][0-9]:[0-5][0-9]$')))
+      && (!('holidayNote' in data) || (data.holidayNote is string && data.holidayNote.size() <= 120))
       && data.updatedAt is timestamp
       && data.updatedBy is string && isValidId(data.updatedBy);
     }
@@ -487,7 +494,7 @@ service cloud.firestore {
 
     match /workshop_settings/{settingId} {
       allow get: if settingId == 'main';
-      allow list: if false;
+      allow list: if isAdmin();
       allow create: if isAdmin()
         && settingId == 'main'
         && isValidWorkshopSettings(incoming())
@@ -501,9 +508,11 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'isOpenOverride', 'openTime', 'closeTime', 'openDays',
           'whatsappNumber', 'address', 'city', 'announcement',
-          'mapLat', 'mapLng', 'updatedAt', 'updatedBy'
+          'mapLat', 'mapLng',
+          'holidayStartDate', 'holidayEndDate', 'holidayStartTime', 'holidayEndTime', 'holidayNote',
+          'updatedAt', 'updatedBy'
         ]);
-      allow delete: if false;
+      allow delete: if isAdmin() && settingId == 'main';
     }
 
     match /orders/{orderId} {
@@ -574,7 +583,16 @@ service cloud.firestore {
               && incoming().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
             )
           );
-        allow update, delete: if false;
+        allow update: if isAdmin()
+          && isValidId(orderId)
+          && isValidId(eventId)
+          && isValidTimelineEvent(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'detail', 'status', 'actorRole'
+          ]);
+        allow delete: if isAdmin() && isValidId(orderId) && isValidId(eventId);
       }
     }
 
@@ -633,7 +651,16 @@ service cloud.firestore {
               && incoming().status in ['menunggu_konfirmasi', 'menunggu_pengiriman', 'paket_dikirim']
             )
           );
-        allow update, delete: if false;
+        allow update: if isAdmin()
+          && isValidBookingCode(bookingCode)
+          && isValidId(eventId)
+          && isValidTimelineEvent(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'detail', 'status', 'actorRole'
+          ]);
+        allow delete: if isAdmin() && isValidBookingCode(bookingCode) && isValidId(eventId);
       }
     }
 
@@ -727,7 +754,7 @@ service cloud.firestore {
 
     match /site_config/{configId} {
       allow get: if configId == 'main';
-      allow list: if false;
+      allow list: if isAdmin();
       allow create: if isAdmin()
         && configId == 'main'
         && isValidSiteConfig(incoming())
@@ -742,12 +769,12 @@ service cloud.firestore {
           'themePreset', 'layoutTemplate', 'cornerStyle', 'customAccentHex', 'brandName',
           'navLabels', 'visiblePages', 'sections', 'copy', 'images', 'header', 'footer', 'updatedAt', 'updatedBy'
         ]);
-      allow delete: if false;
+      allow delete: if isAdmin() && configId == 'main';
     }
 
     match /site_media/{mediaId} {
       allow get: if isValidMediaId(mediaId);
-      allow list: if false;
+      allow list: if isAdmin();
       allow create, update: if isAdmin()
         && isValidMediaId(mediaId)
         && isValidSiteMedia(incoming())
@@ -771,13 +798,13 @@ service cloud.firestore {
 
     match /integration_config/{configId} {
       allow get: if isAdmin() && configId == 'main';
-      allow list: if false;
+      allow list: if isAdmin();
       allow create, update: if isAdmin()
         && configId == 'main'
         && isValidIntegrationConfig(incoming())
         && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time;
-      allow delete: if false;
+      allow delete: if isAdmin() && configId == 'main';
     }
   }
 }

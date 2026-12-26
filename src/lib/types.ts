@@ -30,6 +30,11 @@ export interface WorkshopSettings {
   announcement: string;
   mapLat?: string;
   mapLng?: string;
+  holidayStartDate?: string;
+  holidayEndDate?: string;
+  holidayStartTime?: string;
+  holidayEndTime?: string;
+  holidayNote?: string;
   updatedAt?: Timestamp;
   updatedBy?: string;
 }

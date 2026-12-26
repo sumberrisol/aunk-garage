@@ -1,15 +1,148 @@
 import type { OrderRecord, OrderStatus, PublicTrackingRecord, VoucherItem, WorkshopSettings } from './types';
 import { ORDER_STATUS_META } from './data';
 
+function formatHolidayDateId(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return isoDate;
+  const [y, m, d] = parts;
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+function getWibNowParts(now: Date): {
+  dateStr: string;
+  weekday: string;
+  hour: number;
+  minute: number;
+} {
+  const dateStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  const wibFormatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const parts = wibFormatter.formatToParts(now);
+  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? 'Mon';
+  const rawHour = Number(parts.find((p) => p.type === 'hour')?.value ?? '10');
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+  return { dateStr, weekday, hour: rawHour % 24, minute };
+}
+
+export function getWorkshopHolidayState(
+  settings: WorkshopSettings,
+  now: Date = new Date()
+): {
+  isConfigured: boolean;
+  isActive: boolean;
+  scheduleLabel: string;
+  detail: string;
+} {
+  const rawStartDate = (settings.holidayStartDate || '').trim();
+  const rawEndDate = (settings.holidayEndDate || '').trim();
+  const startTime = (settings.holidayStartTime || '').trim();
+  const endTime = (settings.holidayEndTime || '').trim();
+  const note = (settings.holidayNote || '').trim();
+
+  const hasDate = Boolean(rawStartDate || rawEndDate);
+  const hasTime = Boolean(startTime && endTime);
+  if (!hasDate && !hasTime) {
+    return { isConfigured: false, isActive: false, scheduleLabel: '', detail: '' };
+  }
+
+  let lo = rawStartDate || rawEndDate;
+  let hi = rawEndDate || rawStartDate;
+  if (lo && hi && hi < lo) {
+    const tmp = lo;
+    lo = hi;
+    hi = tmp;
+  }
+
+  const dateLabel = hasDate
+    ? lo === hi
+      ? formatHolidayDateId(lo)
+      : `${formatHolidayDateId(lo)} – ${formatHolidayDateId(hi)}`
+    : '';
+  const timeLabel = hasTime ? `${startTime}–${endTime} WIB` : '';
+  const scheduleLabel =
+    hasDate && hasTime
+      ? `${dateLabel}, ${timeLabel}`
+      : hasDate
+      ? `${dateLabel} (seharian)`
+      : `Setiap hari, ${timeLabel}`;
+
+  const detail = note ? `${note} · Libur ${scheduleLabel}` : `Jadwal libur ${scheduleLabel}`;
+
+  try {
+    const { dateStr, hour, minute } = getWibNowParts(now);
+    const dateMatches = !hasDate || (dateStr >= lo && dateStr <= hi);
+
+    let timeMatches = true;
+    if (hasTime) {
+      const [sH, sM] = startTime.split(':').map(Number);
+      const [eH, eM] = endTime.split(':').map(Number);
+      if ([sH, sM, eH, eM].some((n) => Number.isNaN(n))) {
+        timeMatches = false;
+      } else {
+        const curMin = hour * 60 + minute;
+        const startMin = sH * 60 + sM;
+        const endMin = eH * 60 + eM;
+        if (startMin < endMin) {
+          timeMatches = curMin >= startMin && curMin < endMin;
+        } else if (startMin > endMin) {
+          timeMatches = curMin >= startMin || curMin < endMin;
+        } else {
+          timeMatches = false;
+        }
+      }
+    }
+
+    return {
+      isConfigured: true,
+      isActive: dateMatches && timeMatches,
+      scheduleLabel,
+      detail,
+    };
+  } catch {
+    return {
+      isConfigured: true,
+      isActive: false,
+      scheduleLabel,
+      detail,
+    };
+  }
+}
+
 /**
- * Hitung status buka/tutup bengkel berdasarkan zona waktu WIB (UTC+7)
- * kecuali admin mengatur override manual 'open' atau 'closed'.
+ * Hitung status buka/tutup bengkel berdasarkan zona waktu WIB (UTC+7).
+ * Jika jadwal libur diisi dan sedang aktif, status otomatis mengikuti libur/tutup.
  */
 export function getWorkshopOpenState(settings: WorkshopSettings): {
   isOpen: boolean;
   label: string;
   detail: string;
+  isHoliday?: boolean;
 } {
+  const holiday = getWorkshopHolidayState(settings);
+  if (holiday.isActive) {
+    return {
+      isOpen: false,
+      label: 'SEDANG TUTUP',
+      detail: holiday.detail,
+      isHoliday: true,
+    };
+  }
+
   if (settings.isOpenOverride === 'open') {
     return {
       isOpen: true,
@@ -27,18 +160,7 @@ export function getWorkshopOpenState(settings: WorkshopSettings): {
 
   // Hitung jam sekarang di WIB (Asia/Jakarta)
   try {
-    const now = new Date();
-    const wibFormatter = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Jakarta',
-      weekday: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    const parts = wibFormatter.formatToParts(now);
-    const weekday = parts.find((p) => p.type === 'weekday')?.value ?? 'Mon';
-    const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '10');
-    const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+    const { weekday, hour, minute } = getWibNowParts(new Date());
 
     const [openH, openM] = settings.openTime.split(':').map(Number);
     const [closeH, closeM] = settings.closeTime.split(':').map(Number);

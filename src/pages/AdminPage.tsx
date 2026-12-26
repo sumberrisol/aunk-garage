@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { collection, doc, limit, onSnapshot, query } from 'firebase/firestore';
-import { Calendar, ExternalLink, LogOut, MapPin, Palette, Settings, Ticket, Truck, Users, Wrench } from 'lucide-react';
+import { Calendar, ExternalLink, LogOut, MapPin, MessageSquareQuote, Palette, Settings, Ticket, Truck, Users, Wrench } from 'lucide-react';
 import { AdminIntegrationsPanel } from '../components/AdminIntegrationsPanel';
 import { AdminServicesPanel } from '../components/AdminServicesPanel';
 import { AdminSiteConfigPanel } from '../components/AdminSiteConfigPanel';
 import { AdminTeamPanel } from '../components/AdminTeamPanel';
+import { AdminTestimonialsPanel } from '../components/AdminTestimonialsPanel';
 import { AdminVouchersPanel } from '../components/AdminVouchersPanel';
 import { WorkshopMapModal } from '../components/WorkshopMapModal';
 import { COURIER_OPTIONS, ORDER_STATUS_META } from '../lib/data';
@@ -16,7 +17,7 @@ import {
   saveIntegrationConfig,
   saveOrderCalendarLink,
   saveWorkshopSettings,
-  seedInitialWorkshopData,
+  seedDefaultTestimonials,
 } from '../lib/firestoreService';
 import {
   buildCalendarEventPayload,
@@ -45,6 +46,7 @@ import {
   formatShortDate,
   formatTimestamp,
   getStatusToneClass,
+  getWorkshopHolidayState,
   getWorkshopOpenState,
 } from '../lib/workshop';
 
@@ -55,7 +57,7 @@ interface AdminPageProps {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
-  initialTab?: 'orders' | 'services' | 'vouchers' | 'site_config' | 'integrations' | 'team' | 'settings';
+  initialTab?: 'orders' | 'services' | 'testimonials' | 'vouchers' | 'site_config' | 'integrations' | 'team' | 'settings';
   onInitialTabHandled?: () => void;
   onSignIn: () => Promise<User | null>;
   onSignOut: () => void;
@@ -99,7 +101,7 @@ export function AdminPage({
   onMediaDeleted,
   onTestimonialsUpdated,
 }: AdminPageProps) {
-  const [tab, setTab] = useState<'orders' | 'services' | 'vouchers' | 'site_config' | 'integrations' | 'team' | 'settings'>(initialTab || 'orders');
+  const [tab, setTab] = useState<'orders' | 'services' | 'testimonials' | 'vouchers' | 'site_config' | 'integrations' | 'team' | 'settings'>(initialTab || 'orders');
 
   useEffect(() => {
     if (initialTab && initialTab !== 'orders') {
@@ -398,7 +400,7 @@ export function AdminPage({
     try {
       await saveWorkshopSettings(settingsForm, user.uid);
       onSettingsUpdated();
-      setSettingsFeedback('Pengaturan operasional & koordinat peta berhasil disimpan.');
+      setSettingsFeedback('Pengaturan operasional, jadwal libur & koordinat peta berhasil disimpan.');
     } catch (err) {
       console.error(err);
       setSettingsFeedbackIsErr(true);
@@ -415,14 +417,15 @@ export function AdminPage({
   const handleSeed = async () => {
     setSeeding(true);
     setSettingsFeedback('');
+    setSettingsFeedbackIsErr(false);
     try {
-      await seedInitialWorkshopData(user.uid);
-      onSettingsUpdated();
+      await seedDefaultTestimonials(user.uid);
       onTestimonialsUpdated();
-      setSettingsFeedback('Pengaturan awal dan 4 testimoni contoh berhasil dimuat ke Firestore.');
+      setSettingsFeedback('4 testimoni contoh berhasil dimuat ke Firestore tanpa mengubah pengaturan bengkel.');
     } catch (err) {
       console.error(err);
-      setSettingsFeedback('Gagal memuat data awal.');
+      setSettingsFeedbackIsErr(true);
+      setSettingsFeedback('Gagal memuat testimoni contoh.');
     } finally {
       setSeeding(false);
     }
@@ -463,6 +466,16 @@ export function AdminPage({
             >
               <Wrench className="w-3.5 h-3.5" />
               Layanan
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('testimonials')}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-[var(--radius-control)] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                tab === 'testimonials' ? 'bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-sm' : 'text-[var(--text-ink-muted)]'
+              }`}
+            >
+              <MessageSquareQuote className="w-3.5 h-3.5" />
+              Testimoni
             </button>
             <button
               type="button"
@@ -527,6 +540,11 @@ export function AdminPage({
             >
               {openState.label}
             </p>
+            {openState.isHoliday && (
+              <p className="text-[11px] text-[var(--text-ink-muted)] mt-0.5 line-clamp-2">
+                {openState.detail}
+              </p>
+            )}
           </div>
           <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] p-5">
             <p className="text-xs text-[var(--text-ink-muted)]">Order Aktif</p>
@@ -822,6 +840,11 @@ export function AdminPage({
           </div>
         ) : tab === 'services' ? (
           <AdminServicesPanel adminUid={user.uid} />
+        ) : tab === 'testimonials' ? (
+          <AdminTestimonialsPanel
+            adminUid={user.uid}
+            onTestimonialsUpdated={onTestimonialsUpdated}
+          />
         ) : tab === 'vouchers' ? (
           <AdminVouchersPanel adminUid={user.uid} />
         ) : tab === 'site_config' ? (
@@ -910,6 +933,140 @@ export function AdminPage({
                   />
                 </div>
               </div>
+
+              {(() => {
+                const holidayState = getWorkshopHolidayState(settingsForm);
+                const hasAnyHolidayField = Boolean(
+                  settingsForm.holidayStartDate ||
+                    settingsForm.holidayEndDate ||
+                    settingsForm.holidayStartTime ||
+                    settingsForm.holidayEndTime ||
+                    settingsForm.holidayNote
+                );
+                return (
+                  <div className="space-y-3 pt-4 border-t border-[#EFEFEB]">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#141413]">
+                          <Calendar className="w-3.5 h-3.5 text-[#C2410C]" />
+                          Jadwal Libur Bengkel (Opsional)
+                        </label>
+                        <p className="text-[11px] text-[#52524E] mt-0.5">
+                          Jika jadwal atau jam libur diisi dan sedang berlangsung (WIB), status bengkel di halaman depan otomatis menjadi <strong>TUTUP</strong>.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-1 rounded border whitespace-nowrap ${
+                            holidayState.isActive
+                              ? 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]'
+                              : holidayState.isConfigured
+                              ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                              : 'bg-[#F5F5F0] text-[#52524E] border-[#E0DFD9]'
+                          }`}
+                        >
+                          {holidayState.isActive
+                            ? 'Sedang Berlaku · TUTUP'
+                            : holidayState.isConfigured
+                            ? 'Terjadwal'
+                            : 'Belum Diatur'}
+                        </span>
+                        {hasAnyHolidayField && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                holidayStartDate: '',
+                                holidayEndDate: '',
+                                holidayStartTime: '',
+                                holidayEndTime: '',
+                                holidayNote: '',
+                              })
+                            }
+                            className="text-[11px] font-semibold px-2.5 py-1 border border-[#E0DFD9] hover:border-[#B91C1C] hover:text-[#B91C1C] text-[#52524E] rounded cursor-pointer whitespace-nowrap"
+                          >
+                            Hapus Jadwal Libur
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-[#52524E] mb-1">Tanggal Mulai Libur</label>
+                        <input
+                          type="date"
+                          value={settingsForm.holidayStartDate || ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, holidayStartDate: e.target.value })
+                          }
+                          className="w-full px-3 py-2 text-sm font-mono-num border border-[#E0DFD9] rounded-md bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#52524E] mb-1">
+                          Tanggal Selesai Libur <span className="text-[#8A8A82]">(opsional, 1 hari jika kosong)</span>
+                        </label>
+                        <input
+                          type="date"
+                          value={settingsForm.holidayEndDate || ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, holidayEndDate: e.target.value })
+                          }
+                          className="w-full px-3 py-2 text-sm font-mono-num border border-[#E0DFD9] rounded-md bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-[#52524E] mb-1">
+                          Jam Mulai Libur <span className="text-[#8A8A82]">(WIB, opsional)</span>
+                        </label>
+                        <input
+                          type="time"
+                          value={settingsForm.holidayStartTime || ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, holidayStartTime: e.target.value })
+                          }
+                          className="w-full px-3 py-2 text-sm font-mono-num border border-[#E0DFD9] rounded-md bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#52524E] mb-1">
+                          Jam Selesai Libur <span className="text-[#8A8A82]">(kosongkan = seharian)</span>
+                        </label>
+                        <input
+                          type="time"
+                          value={settingsForm.holidayEndTime || ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, holidayEndTime: e.target.value })
+                          }
+                          className="w-full px-3 py-2 text-sm font-mono-num border border-[#E0DFD9] rounded-md bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#52524E] mb-1">Keterangan Libur (Opsional)</label>
+                      <input
+                        maxLength={120}
+                        value={settingsForm.holidayNote || ''}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, holidayNote: e.target.value })}
+                        placeholder="Contoh: Libur Lebaran, Istirahat siang, atau Perawatan mesin dyno"
+                        className="w-full px-3 py-2 text-sm border border-[#E0DFD9] rounded-md bg-white"
+                      />
+                    </div>
+
+                    {holidayState.isConfigured && (
+                      <p className="text-xs text-[#52524E] bg-[#FAFAF8] border border-[#E0DFD9] rounded-md px-3 py-2">
+                        Pratinjau status libur: <strong className="text-[#141413]">{holidayState.detail}</strong>
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-xs font-medium text-[#52524E] mb-1">Nomor WhatsApp Admin (format 628...)</label>

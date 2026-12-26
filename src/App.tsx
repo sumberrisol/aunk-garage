@@ -80,7 +80,7 @@ function AppContent() {
   const [bookingServiceId, setBookingServiceId] = useState<string | undefined>(undefined);
   const [bookingOrderType, setBookingOrderType] = useState<OrderType | undefined>(undefined);
   const [dashboardTrackingCode, setDashboardTrackingCode] = useState<string | undefined>(undefined);
-  const [adminInitialTab, setAdminInitialTab] = useState<'orders' | 'services' | 'vouchers' | 'site_config' | 'integrations' | 'team' | 'settings'>('orders');
+  const [adminInitialTab, setAdminInitialTab] = useState<'orders' | 'services' | 'testimonials' | 'vouchers' | 'site_config' | 'integrations' | 'team' | 'settings'>('orders');
   const [mapModalOpen, setMapModalOpen] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
@@ -192,8 +192,10 @@ function AppContent() {
         setServices(list);
       },
       () => {
-        setServices(SERVICE_CATALOG);
-        setIsUsingDefaultServices(true);
+        if (!hasEverHadCloudServicesRef.current) {
+          setServices(SERVICE_CATALOG);
+          setIsUsingDefaultServices(true);
+        }
       }
     );
     return unsub;
@@ -221,7 +223,7 @@ function AppContent() {
 
   const refreshSettings = useCallback(async () => {
     const s = await fetchWorkshopSettings();
-    setSettings(s);
+    if (s) setSettings(s);
   }, []);
 
   const refreshTestimonials = useCallback(async () => {

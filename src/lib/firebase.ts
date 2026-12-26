@@ -88,6 +88,6 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-export const ADMIN_EMAIL = 'sahrul.habibi645@gmail.com';
-export const CO_ADMIN_EMAIL = 'iqbal.kerja@gmail.com';
+export const ADMIN_EMAIL = 'iqbal.kerja@gmail.com';
+export const CO_ADMIN_EMAIL = 'sahrul.habibi645@gmail.com';
 export const AUTHORIZED_ADMIN_EMAILS = [ADMIN_EMAIL, CO_ADMIN_EMAIL] as const;

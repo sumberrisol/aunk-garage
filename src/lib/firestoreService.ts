@@ -54,14 +54,13 @@ export async function checkIsAdminUser(
   );
 }
 
-export async function fetchWorkshopSettings(): Promise<WorkshopSettings> {
-  const path = 'workshop_settings/main';
+export async function fetchWorkshopSettings(): Promise<WorkshopSettings | null> {
   try {
     const snap = await getDoc(doc(db, 'workshop_settings', 'main'));
-    if (!snap.exists()) return DEFAULT_WORKSHOP_SETTINGS;
+    if (!snap.exists()) return null;
     return snap.data() as WorkshopSettings;
   } catch {
-    return DEFAULT_WORKSHOP_SETTINGS;
+    return null;
   }
 }
 
@@ -84,6 +83,42 @@ export async function saveWorkshopSettings(
     throw new Error('Longitude harus di antara -180 dan 180.');
   }
 
+  const holidayStartDate = (settings.holidayStartDate || '').trim().slice(0, 10);
+  const holidayEndDate = (settings.holidayEndDate || '').trim().slice(0, 10);
+  const holidayStartTime = (settings.holidayStartTime || '').trim().slice(0, 5);
+  const holidayEndTime = (settings.holidayEndTime || '').trim().slice(0, 5);
+  const holidayNote = (settings.holidayNote || '').trim().slice(0, 120);
+
+  const isValidDateStr = (val: string) => {
+    if (val === '') return true;
+    if (!/^[0-9]{4}-[0-1][0-9]-[0-3][0-9]$/.test(val)) return false;
+    const [y, m, d] = val.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  };
+  const isValidTimeStr = (val: string) => {
+    if (val === '') return true;
+    if (!/^[0-2][0-9]:[0-5][0-9]$/.test(val)) return false;
+    const [h, m] = val.split(':').map(Number);
+    return h >= 0 && h <= 23 && m >= 0 && m <= 59;
+  };
+
+  if (!isValidDateStr(holidayStartDate) || !isValidDateStr(holidayEndDate)) {
+    throw new Error('Format tanggal libur tidak valid.');
+  }
+  if (!isValidTimeStr(holidayStartTime) || !isValidTimeStr(holidayEndTime)) {
+    throw new Error('Format jam libur tidak valid. Gunakan format HH:MM (00:00–23:59).');
+  }
+  if ((holidayStartTime === '') !== (holidayEndTime === '')) {
+    throw new Error('Isi jam mulai dan jam selesai libur secara lengkap, atau kosongkan keduanya untuk libur seharian.');
+  }
+  if (holidayStartTime !== '' && holidayStartTime === holidayEndTime) {
+    throw new Error('Jam mulai dan jam selesai libur tidak boleh sama.');
+  }
+  if (holidayStartDate !== '' && holidayEndDate !== '' && holidayEndDate < holidayStartDate) {
+    throw new Error('Tanggal selesai libur tidak boleh lebih awal dari tanggal mulai.');
+  }
+
   try {
     await setDoc(doc(db, 'workshop_settings', 'main'), {
       isOpenOverride: settings.isOpenOverride,
@@ -96,6 +131,11 @@ export async function saveWorkshopSettings(
       announcement: settings.announcement.trim().slice(0, 200),
       mapLat: cleanLat,
       mapLng: cleanLng,
+      holidayStartDate,
+      holidayEndDate,
+      holidayStartTime,
+      holidayEndTime,
+      holidayNote,
       updatedAt: serverTimestamp(),
       updatedBy: adminUid,
     });
@@ -537,12 +577,79 @@ export async function createTestimonial(input: {
   }
 }
 
+export interface TestimonialPayloadInput {
+  authorName: string;
+  motorModel: string;
+  city: string;
+  serviceType: string;
+  rating: number;
+  comment: string;
+  outcome: string;
+}
+
+function normalizeTestimonialInput(input: TestimonialPayloadInput) {
+  const authorName = input.authorName.trim().slice(0, 80);
+  const motorModel = input.motorModel.trim().slice(0, 80);
+  const city = input.city.trim().slice(0, 60);
+  const serviceType = input.serviceType.trim().slice(0, 80);
+  const rating = Math.min(5, Math.max(1, Math.round(Number(input.rating) || 5)));
+  const comment = input.comment.trim().slice(0, 500);
+  const outcome = input.outcome.trim().slice(0, 120);
+
+  if (authorName.length < 2) {
+    throw new Error('Nama pelanggan minimal 2 karakter.');
+  }
+  if (motorModel.length < 2) {
+    throw new Error('Model motor minimal 2 karakter.');
+  }
+  if (city.length < 2) {
+    throw new Error('Kota pelanggan minimal 2 karakter.');
+  }
+  if (serviceType.length < 2) {
+    throw new Error('Jenis layanan minimal 2 karakter.');
+  }
+  if (comment.length < 10) {
+    throw new Error('Isi testimoni minimal 10 karakter.');
+  }
+
+  return { authorName, motorModel, city, serviceType, rating, comment, outcome };
+}
+
+export async function updateTestimonial(
+  id: string,
+  input: TestimonialPayloadInput
+): Promise<void> {
+  const path = `testimonials/${id}`;
+  const payload = normalizeTestimonialInput(input);
+  try {
+    await updateDoc(doc(db, 'testimonials', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteTestimonial(id: string): Promise<void> {
   const path = `testimonials/${id}`;
   try {
     await deleteDoc(doc(db, 'testimonials', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function seedDefaultTestimonials(adminUid: string): Promise<void> {
+  const batch = writeBatch(db);
+  SEED_TESTIMONIALS.forEach((item, idx) => {
+    batch.set(doc(db, 'testimonials', `seed_rev_${idx + 1}`), {
+      ownerUid: adminUid,
+      ...item,
+      createdAt: serverTimestamp(),
+    });
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'testimonials');
   }
 }
 

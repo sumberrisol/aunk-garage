@@ -1,12 +1,12 @@
 {
-  "projectId": "citric-maxim-cskhn",
-  "appId": "1:851020551304:web:8ed984aa7cfa09ce673b3d",
-  "apiKey": "AIzaSyDPaH8Rd1_zCEfQD2rxsu-Iqur4kEV5RtE",
-  "authDomain": "citric-maxim-cskhn.firebaseapp.com",
-  "storageBucket": "citric-maxim-cskhn.firebasestorage.app",
-  "messagingSenderId": "851020551304",
-  "measurementId": "",
-  "oAuthClientId": "851020551304-tds6t4hqc7aiil0oasqngel50ql0nhgr.apps.googleusercontent.com",
+  "projectId": "aunk-garage-prod",
+  "appId": "1:851073900529:web:9c977d7831764bce6fee50",
+  "apiKey": "AIzaSyBgggwM8A_7JDJSDJoWQTZKx-qX9pSyfq0",
+  "authDomain": "aunk-garage-prod.firebaseapp.com",
+  "storageBucket": "aunk-garage-prod.firebasestorage.app",
+  "messagingSenderId": "851073900529",
+  "measurementId": "G-K3ZFWZSDM8",
+  "oAuthClientId": "",
   "recaptchaSiteKey": "",
-  "firestoreDatabaseId": "ai-studio-fa6a9993-6b2c-4146-8682-b6b1a353061c"
+  "firestoreDatabaseId": "(default)"
 }
