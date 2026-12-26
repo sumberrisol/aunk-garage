@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { User } from 'firebase/auth';
 import { ArrowRight, Clock, MapPin, Star } from 'lucide-react';
 import { SafeImage } from '../components/SafeImage';
+import { TurnstileWidget } from '../components/TurnstileWidget';
 import {
   PORTFOLIO_CASES,
   SEED_TESTIMONIALS,
@@ -59,6 +60,8 @@ export function HomePage({
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [reviewForm, setReviewForm] = useState({
     authorName: '',
     motorModel: '',
@@ -133,6 +136,25 @@ export function HomePage({
     setReviewSubmitting(true);
     setReviewFeedback('');
     try {
+      const verifyRes = await fetch('/api/turnstile/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: turnstileToken }),
+      });
+      const verifyData = (await verifyRes.json().catch(() => ({}))) as {
+        verified?: boolean;
+        error?: string;
+      };
+      if (!verifyRes.ok || !verifyData.verified) {
+        setTurnstileToken('');
+        setTurnstileResetKey((k) => k + 1);
+        setReviewFeedback(
+          verifyData.error ||
+            'Verifikasi keamanan Turnstile gagal atau kedaluwarsa. Silakan centang ulang.'
+        );
+        return;
+      }
+
       await createTestimonial({
         ownerUid: user.uid,
         authorName: reviewForm.authorName || user.displayName || 'Pelanggan',
@@ -154,8 +176,12 @@ export function HomePage({
       });
       setReviewOpen(false);
       setReviewFeedback('Terima kasih, ulasan Anda sudah tampil.');
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
       onRefreshTestimonials();
     } catch {
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
       setReviewFeedback('Gagal menyimpan ulasan. Pastikan akun Google Anda terverifikasi.');
     } finally {
       setReviewSubmitting(false);
@@ -806,6 +832,21 @@ export function HomePage({
                     onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
                     placeholder="Ceritakan pengalaman pengerjaan atau pengiriman Anda..."
                     className="w-full px-3 py-2 text-sm bg-[var(--bg-surface)] text-[var(--text-ink)] border border-[var(--border-hairline)] rounded-[var(--radius-control)]"
+                  />
+                </div>
+                <div className="pt-2 border-t border-[var(--border-hairline)] space-y-1">
+                  <p className="text-xs text-[var(--text-ink-muted)]">
+                    Verifikasi keamanan untuk mencegah spam otomatis.
+                  </p>
+                  <TurnstileWidget
+                    action="testimonial_submit"
+                    resetKey={turnstileResetKey}
+                    onTokenChange={(token) => {
+                      setTurnstileToken(token);
+                      if (token && reviewFeedback.includes('Turnstile')) {
+                        setReviewFeedback('');
+                      }
+                    }}
                   />
                 </div>
                 <div className="flex items-center gap-3">
