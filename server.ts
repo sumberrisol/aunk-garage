@@ -47,7 +47,12 @@ async function verifyAdminToken(idToken: string): Promise<VerifiedAdmin | null> 
   try {
     const res = await fetch(`${IDENTITY_TOOLKIT_URL}?key=${encodeURIComponent(apiKey)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // The Web API key has HTTP referrer restrictions; server-to-server calls
+        // need an allowed Referer or Identity Toolkit returns 403 ACCESS_DENIED.
+        Referer: (process.env.APP_URL || 'https://aunkgarage.id/').trim(),
+      },
       body: JSON.stringify({ idToken }),
       signal: AbortSignal.timeout(8000),
     });
