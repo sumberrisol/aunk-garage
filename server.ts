@@ -132,7 +132,12 @@ interface CloudflareVerifyResponse {
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '16kb' }));
+  // Keep Turnstile endpoints tightly bounded, while allowing compressed image
+  // data URLs in /api/site-config.
+  app.use((req, res, next) => {
+    if (req.path === '/api/site-config') return next();
+    return express.json({ limit: '16kb' })(req, res, next);
+  });
 
   app.get('/api/turnstile/config', (_req: Request, res: Response) => {
     const { siteKey, secretKey } = getTurnstileEnv();
@@ -250,7 +255,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/site-config', async (req: Request, res: Response) => {
+  app.post('/api/site-config', express.json({ limit: '10mb' }), async (req: Request, res: Response) => {
     if (!isSameOrigin(req)) {
       res.status(403).json({ error: 'Asal permintaan tidak diizinkan.' });
       return;
@@ -285,6 +290,19 @@ async function startServer() {
     ) {
       res.status(400).json({ error: 'Field konfigurasi wajib tidak lengkap.' });
       return;
+    }
+    for (const c of body.portfolioCases) {
+      if (
+        typeof c !== 'object' ||
+        c === null ||
+        typeof c.id !== 'string' ||
+        typeof c.title !== 'string' ||
+        typeof c.image !== 'string' ||
+        c.image.length > 650_000
+      ) {
+        res.status(400).json({ error: 'Data kartu portofolio tidak valid.' });
+        return;
+      }
     }
     const payload = {
       ...body,

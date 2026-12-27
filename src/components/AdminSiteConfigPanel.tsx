@@ -9,6 +9,7 @@ import {
 } from '../lib/data';
 import { mergeSiteConfig, saveSiteConfig } from '../lib/firestoreService';
 import type { PortfolioCaseItem, ShippingStepItem, SiteConfig, SiteMediaDoc, SiteMediaMap, SiteMediaSlot } from '../lib/types';
+import { ImageDropField } from './ImageDropField';
 import { ImageUploadField } from './ImageUploadField';
 
 function formatSaveConfigError(err: unknown): string {
@@ -71,9 +72,8 @@ export function AdminSiteConfigPanel({
     setForm(mergeSiteConfig(siteConfig));
   }, [siteConfig]);
 
-  const handleSave = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const rawHex = (form.customAccentHex || '').trim();
+  const saveConfig = async (target: SiteConfig, successText: string) => {
+    const rawHex = (target.customAccentHex || '').trim();
     if (rawHex && !/^#[0-9A-Fa-f]{6}$/.test(rawHex)) {
       setFeedback({
         kind: 'err',
@@ -86,24 +86,42 @@ export function AdminSiteConfigPanel({
     setFeedback(null);
     try {
       const normalized = mergeSiteConfig({
-        ...form,
+        ...target,
         customAccentHex: rawHex ? rawHex.toUpperCase() : '',
       });
       await saveSiteConfig(normalized, adminUid);
       onSaved(normalized);
-      setFeedback({
-        kind: 'ok',
-        text: 'Perubahan konten, label tombol, menu, foto, layout, dan tema berhasil disimpan & aktif di seluruh halaman.',
-      });
+      setFeedback({ kind: 'ok', text: successText });
     } catch (err) {
       console.error(err);
-      setFeedback({
-        kind: 'err',
-        text: formatSaveConfigError(err),
-      });
+      setFeedback({ kind: 'err', text: formatSaveConfigError(err) });
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    await saveConfig(
+      form,
+      'Perubahan konten, label tombol, menu, foto, layout, dan tema berhasil disimpan & aktif di seluruh halaman.'
+    );
+  };
+
+  const savePortfolioCard = async (idx: number) => {
+    const base = mergeSiteConfig(siteConfig);
+    base.portfolioCases = form.portfolioCases.map((c, i) =>
+      i === idx ? { ...c } : (base.portfolioCases[i] ?? c)
+    );
+    await saveConfig(base, `Kartu proyek #${idx + 1} berhasil disimpan & aktif di beranda.`);
+  };
+
+  const saveShippingStep = async (idx: number) => {
+    const base = mergeSiteConfig(siteConfig);
+    base.shippingSteps = form.shippingSteps.map((s, i) =>
+      i === idx ? { ...s } : (base.shippingSteps[i] ?? s)
+    );
+    await saveConfig(base, `Langkah #${idx + 1} berhasil disimpan & aktif di beranda.`);
   };
 
   const handleResetDefault = () => {
@@ -1109,7 +1127,16 @@ export function AdminSiteConfigPanel({
                       className={inputClass}
                     />
                   </div>
-                  <div className="sm:col-span-1 flex sm:justify-end sm:pt-6">
+                  <div className="sm:col-span-1 flex flex-col items-stretch gap-1 sm:pt-6">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void saveShippingStep(idx)}
+                      className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-semibold bg-[var(--color-brand-accent)] hover:bg-[var(--color-brand-accent-hover)] text-[var(--color-accent-fg)] rounded-[var(--radius-control)] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                      title="Simpan langkah ini"
+                    >
+                      <Save className="w-3 h-3" /> Simpan
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -1118,10 +1145,10 @@ export function AdminSiteConfigPanel({
                           shippingSteps: prev.shippingSteps.filter((_, i) => i !== idx),
                         }))
                       }
-                      className="p-2 text-[#B91C1C] hover:bg-[#FEF2F2] rounded cursor-pointer"
+                      className="p-1.5 text-[#B91C1C] hover:bg-[#FEF2F2] rounded cursor-pointer flex justify-center"
                       title="Hapus langkah"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -1155,7 +1182,7 @@ export function AdminSiteConfigPanel({
                         metric: '',
                         beforeAfter: '',
                         location: '',
-                        image: 'ecuTuning',
+                        image: '',
                         description: '',
                       },
                     ],
@@ -1173,21 +1200,31 @@ export function AdminSiteConfigPanel({
                   key={item.id || `case-${idx}`}
                   className="p-4 border border-[var(--border-hairline)] rounded-[var(--radius-control)] bg-[var(--bg-canvas)] space-y-3"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[var(--text-ink-muted)]">Proyek #{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          portfolioCases: prev.portfolioCases.filter((_, i) => i !== idx),
-                        }))
-                      }
-                      className="p-2 text-[#B91C1C] hover:bg-[#FEF2F2] rounded cursor-pointer"
-                      title="Hapus proyek"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void savePortfolioCard(idx)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[var(--color-brand-accent)] hover:bg-[var(--color-brand-accent-hover)] text-[var(--color-accent-fg)] rounded-[var(--radius-control)] disabled:opacity-60 cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" /> Simpan Kartu
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            portfolioCases: prev.portfolioCases.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-2 text-[#B91C1C] hover:bg-[#FEF2F2] rounded cursor-pointer"
+                        title="Hapus proyek"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -1271,45 +1308,19 @@ export function AdminSiteConfigPanel({
                         className={inputClass}
                       />
                     </div>
-                    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className={labelClass}>Preset Foto</label>
-                        <select
-                          value={IMAGE_SLOTS.some((s) => s.key === item.image) ? item.image : '__custom__'}
-                          onChange={(e) => {
-                            if (e.target.value === '__custom__') return;
-                            setForm((prev) => ({
-                              ...prev,
-                              portfolioCases: prev.portfolioCases.map((c, i) =>
-                                i === idx ? { ...c, image: e.target.value } : c
-                              ),
-                            }));
-                          }}
-                          className={inputClass}
-                        >
-                          <option value="__custom__">URL / path kustom</option>
-                          {IMAGE_SLOTS.map((slot) => (
-                            <option key={slot.key} value={slot.key}>{slot.label}</option>
-                          ))}
-                          <option value="heroDyno">Banner Utama (Hero)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className={labelClass}>Foto (preset key atau URL)</label>
-                        <input
-                          maxLength={400}
-                          value={item.image}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              portfolioCases: prev.portfolioCases.map((c, i) =>
-                                i === idx ? { ...c, image: e.target.value } : c
-                              ),
-                            }))
-                          }
-                          className={inputClass}
-                        />
-                      </div>
+                    <div className="sm:col-span-2">
+                      <ImageDropField
+                        label="Foto Proyek (Upload / Drag & Drop)"
+                        value={item.image}
+                        onChange={(dataUrl) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            portfolioCases: prev.portfolioCases.map((c, i) =>
+                              i === idx ? { ...c, image: dataUrl } : c
+                            ),
+                          }))
+                        }
+                      />
                     </div>
                   </div>
                 </div>

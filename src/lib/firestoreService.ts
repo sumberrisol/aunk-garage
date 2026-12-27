@@ -858,7 +858,7 @@ export function mergeSiteConfig(raw?: Partial<SiteConfig> | null): SiteConfig {
           metric: String(c.metric || '').slice(0, 80),
           beforeAfter: String(c.beforeAfter || '').slice(0, 80),
           location: String(c.location || '').slice(0, 80),
-          image: String(c.image || '').slice(0, 400),
+          image: String(c.image || '').slice(0, 650_000),
           description: String(c.description || '').slice(0, 400),
         }))
       : DEFAULT_SITE_CONFIG.portfolioCases.map((c) => ({ ...c })),
@@ -984,7 +984,7 @@ export async function saveSiteConfig(
         metric: String(c.metric || '').trim().slice(0, 80),
         beforeAfter: String(c.beforeAfter || '').trim().slice(0, 80),
         location: String(c.location || '').trim().slice(0, 80),
-        image: String(c.image || '').trim().slice(0, 400),
+        image: String(c.image || '').trim().slice(0, 650_000),
         description: String(c.description || '').trim().slice(0, 400),
       })),
     header: {
