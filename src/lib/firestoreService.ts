@@ -844,6 +844,24 @@ export function mergeSiteConfig(raw?: Partial<SiteConfig> | null): SiteConfig {
     sections: { ...DEFAULT_SITE_CONFIG.sections, ...(raw.sections || {}) },
     copy: { ...DEFAULT_SITE_CONFIG.copy, ...(raw.copy || {}) },
     images: { ...DEFAULT_SITE_CONFIG.images, ...(raw.images || {}) },
+    shippingSteps: Array.isArray(raw.shippingSteps) && raw.shippingSteps.length > 0
+      ? raw.shippingSteps.slice(0, 8).map((s) => ({
+          num: String(s.num || '').slice(0, 8),
+          title: String(s.title || '').slice(0, 120),
+          desc: String(s.desc || '').slice(0, 320),
+        }))
+      : DEFAULT_SITE_CONFIG.shippingSteps.map((s) => ({ ...s })),
+    portfolioCases: Array.isArray(raw.portfolioCases)
+      ? raw.portfolioCases.slice(0, 12).map((c) => ({
+          id: String(c.id || '').slice(0, 64),
+          title: String(c.title || '').slice(0, 120),
+          metric: String(c.metric || '').slice(0, 80),
+          beforeAfter: String(c.beforeAfter || '').slice(0, 80),
+          location: String(c.location || '').slice(0, 80),
+          image: String(c.image || '').slice(0, 400),
+          description: String(c.description || '').slice(0, 400),
+        }))
+      : DEFAULT_SITE_CONFIG.portfolioCases.map((c) => ({ ...c })),
     header: { ...DEFAULT_SITE_CONFIG.header, ...(raw.header || {}) },
     footer: { ...DEFAULT_SITE_CONFIG.footer, ...(raw.footer || {}) },
     updatedAt: raw.updatedAt,
@@ -951,6 +969,24 @@ export async function saveSiteConfig(
       engineRebuild: clampText(images.engineRebuild, 400, d.images.engineRebuild),
       outOfTownCrate: clampText(images.outOfTownCrate, 400, d.images.outOfTownCrate),
     },
+    shippingSteps: (config.shippingSteps?.length ? config.shippingSteps : d.shippingSteps)
+      .slice(0, 8)
+      .map((s) => ({
+        num: String(s.num || '').trim().slice(0, 8),
+        title: String(s.title || '').trim().slice(0, 120),
+        desc: String(s.desc || '').trim().slice(0, 320),
+      })),
+    portfolioCases: (config.portfolioCases || d.portfolioCases)
+      .slice(0, 12)
+      .map((c) => ({
+        id: String(c.id || '').trim().slice(0, 64),
+        title: String(c.title || '').trim().slice(0, 120),
+        metric: String(c.metric || '').trim().slice(0, 80),
+        beforeAfter: String(c.beforeAfter || '').trim().slice(0, 80),
+        location: String(c.location || '').trim().slice(0, 80),
+        image: String(c.image || '').trim().slice(0, 400),
+        description: String(c.description || '').trim().slice(0, 400),
+      })),
     header: {
       showAnnouncementBar: Boolean(header.showAnnouncementBar),
       announcementText: (header.announcementText || '').trim().slice(0, 140),

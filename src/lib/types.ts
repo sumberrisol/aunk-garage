@@ -169,6 +169,22 @@ export type ThemePreset = 'stone_copper' | 'obsidian_amber' | 'slate_cobalt' | '
 export type LayoutTemplate = 'editorial_split' | 'centered_showcase' | 'compact_industrial';
 export type CornerStyle = 'sharp' | 'rounded' | 'soft';
 
+export interface ShippingStepItem {
+  num: string;
+  title: string;
+  desc: string;
+}
+
+export interface PortfolioCaseItem {
+  id: string;
+  title: string;
+  metric: string;
+  beforeAfter: string;
+  location: string;
+  image: string;
+  description: string;
+}
+
 export interface SiteConfig {
   themePreset: ThemePreset;
   layoutTemplate: LayoutTemplate;
@@ -223,6 +239,8 @@ export interface SiteConfig {
     engineRebuild: string;
     outOfTownCrate: string;
   };
+  shippingSteps: ShippingStepItem[];
+  portfolioCases: PortfolioCaseItem[];
   header: {
     showAnnouncementBar: boolean;
     announcementText: string;

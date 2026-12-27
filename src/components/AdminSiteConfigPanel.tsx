@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image as ImageIcon, LayoutTemplate as LayoutIcon, Menu, Palette, PanelTop, RotateCcw, Save, Type } from 'lucide-react';
+import { Image as ImageIcon, Layers, LayoutTemplate as LayoutIcon, Menu, Palette, PanelTop, Plus, RotateCcw, Save, Trash2, Type } from 'lucide-react';
 import {
   CORNER_STYLES,
   DEFAULT_SITE_CONFIG,
@@ -8,7 +8,7 @@ import {
   THEME_PRESETS,
 } from '../lib/data';
 import { mergeSiteConfig, saveSiteConfig } from '../lib/firestoreService';
-import type { SiteConfig, SiteMediaDoc, SiteMediaMap, SiteMediaSlot } from '../lib/types';
+import type { PortfolioCaseItem, ShippingStepItem, SiteConfig, SiteMediaDoc, SiteMediaMap, SiteMediaSlot } from '../lib/types';
 import { ImageUploadField } from './ImageUploadField';
 
 function formatSaveConfigError(err: unknown): string {
@@ -44,7 +44,7 @@ interface AdminSiteConfigPanelProps {
   onMediaDeleted: (slot: SiteMediaSlot) => void;
 }
 
-type SubTab = 'theme' | 'header_footer' | 'menu' | 'copy' | 'media';
+type SubTab = 'theme' | 'header_footer' | 'menu' | 'copy' | 'media' | 'content_manage';
 
 const IMAGE_SLOTS: Array<{ key: keyof SiteConfig['images']; label: string; hint: string }> = [
   { key: 'heroDyno', label: 'Banner Utama (Hero)', hint: 'Otomatis dikompresi maks 1600 px WebP/JPEG terang & tajam.' },
@@ -138,6 +138,7 @@ export function AdminSiteConfigPanel({
             { id: 'menu' as SubTab, label: 'Menu & Halaman', icon: Menu },
             { id: 'copy' as SubTab, label: 'Konten & Tombol', icon: Type },
             { id: 'media' as SubTab, label: 'Foto & Media', icon: ImageIcon },
+            { id: 'content_manage' as SubTab, label: 'Portofolio & Alur Kirim', icon: Layers },
           ].map((item) => {
             const Icon = item.icon;
             const active = subTab === item.id;
@@ -1018,6 +1019,307 @@ export function AdminSiteConfigPanel({
             ))}
           </div>
         </section>
+      )}
+
+      {/* TAB 6: PORTFOLIO & SHIPPING STEPS CRUD */}
+      {subTab === 'content_manage' && (
+        <div className="space-y-6">
+          {/* Shipping steps */}
+          <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-ink)]">Alur Order Luar Kota (Maks 8)</h2>
+                <p className="text-xs text-[var(--text-ink-muted)] mt-0.5">
+                  Langkah bernomor yang tampil di seksi &ldquo;Kirim Unit atau Part dari Kota Mana Saja&rdquo;.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={form.shippingSteps.length >= 8}
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    shippingSteps: [
+                      ...prev.shippingSteps,
+                      {
+                        num: String(prev.shippingSteps.length + 1).padStart(2, '0'),
+                        title: 'Langkah Baru',
+                        desc: '',
+                      },
+                    ],
+                  }))
+                }
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold border border-[var(--border-hairline)] rounded-[var(--radius-control)] hover:bg-[var(--bg-surface-muted)] cursor-pointer disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" /> Tambah Langkah
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {form.shippingSteps.map((step, idx) => (
+                <div
+                  key={`step-${idx}`}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start p-3 border border-[var(--border-hairline)] rounded-[var(--radius-control)] bg-[var(--bg-canvas)]"
+                >
+                  <div className="sm:col-span-1">
+                    <label className={labelClass}>No.</label>
+                    <input
+                      maxLength={8}
+                      value={step.num}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          shippingSteps: prev.shippingSteps.map((s, i) =>
+                            i === idx ? { ...s, num: e.target.value } : s
+                          ),
+                        }))
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className={labelClass}>Judul Langkah</label>
+                    <input
+                      maxLength={120}
+                      value={step.title}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          shippingSteps: prev.shippingSteps.map((s, i) =>
+                            i === idx ? { ...s, title: e.target.value } : s
+                          ),
+                        }))
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className={labelClass}>Deskripsi</label>
+                    <input
+                      maxLength={320}
+                      value={step.desc}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          shippingSteps: prev.shippingSteps.map((s, i) =>
+                            i === idx ? { ...s, desc: e.target.value } : s
+                          ),
+                        }))
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-1 flex sm:justify-end sm:pt-6">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          shippingSteps: prev.shippingSteps.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="p-2 text-[#B91C1C] hover:bg-[#FEF2F2] rounded cursor-pointer"
+                      title="Hapus langkah"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {form.shippingSteps.length === 0 && (
+                <p className="text-xs text-[var(--text-ink-muted)]">Belum ada langkah. Klik Tambah Langkah.</p>
+              )}
+            </div>
+          </section>
+
+          {/* Portfolio cases */}
+          <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-ink)]">Catatan Proyek / Portofolio (Maks 12)</h2>
+                <p className="text-xs text-[var(--text-ink-muted)] mt-0.5">
+                  Kartu proyek di seksi &ldquo;Hasil Pengerjaan&rdquo;. Foto bisa pilih preset atau isi URL/path kustom.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={form.portfolioCases.length >= 12}
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    portfolioCases: [
+                      ...prev.portfolioCases,
+                      {
+                        id: `case-${Date.now()}`,
+                        title: 'Proyek Baru',
+                        metric: '',
+                        beforeAfter: '',
+                        location: '',
+                        image: 'ecuTuning',
+                        description: '',
+                      },
+                    ],
+                  }))
+                }
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold border border-[var(--border-hairline)] rounded-[var(--radius-control)] hover:bg-[var(--bg-surface-muted)] cursor-pointer disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" /> Tambah Proyek
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {form.portfolioCases.map((item: PortfolioCaseItem, idx: number) => (
+                <div
+                  key={item.id || `case-${idx}`}
+                  className="p-4 border border-[var(--border-hairline)] rounded-[var(--radius-control)] bg-[var(--bg-canvas)] space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[var(--text-ink-muted)]">Proyek #{idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          portfolioCases: prev.portfolioCases.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="p-2 text-[#B91C1C] hover:bg-[#FEF2F2] rounded cursor-pointer"
+                      title="Hapus proyek"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelClass}>Judul Proyek</label>
+                      <input
+                        maxLength={120}
+                        value={item.title}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            portfolioCases: prev.portfolioCases.map((c, i) =>
+                              i === idx ? { ...c, title: e.target.value } : c
+                            ),
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Lokasi &amp; Durasi</label>
+                      <input
+                        maxLength={80}
+                        value={item.location}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            portfolioCases: prev.portfolioCases.map((c, i) =>
+                              i === idx ? { ...c, location: e.target.value } : c
+                            ),
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Metrik Utama (contoh: +6,4 HP)</label>
+                      <input
+                        maxLength={80}
+                        value={item.metric}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            portfolioCases: prev.portfolioCases.map((c, i) =>
+                              i === idx ? { ...c, metric: e.target.value } : c
+                            ),
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Detail Sebelum/Sesudah</label>
+                      <input
+                        maxLength={80}
+                        value={item.beforeAfter}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            portfolioCases: prev.portfolioCases.map((c, i) =>
+                              i === idx ? { ...c, beforeAfter: e.target.value } : c
+                            ),
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className={labelClass}>Deskripsi Proyek</label>
+                      <textarea
+                        maxLength={400}
+                        rows={2}
+                        value={item.description}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            portfolioCases: prev.portfolioCases.map((c, i) =>
+                              i === idx ? { ...c, description: e.target.value } : c
+                            ),
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className={labelClass}>Preset Foto</label>
+                        <select
+                          value={IMAGE_SLOTS.some((s) => s.key === item.image) ? item.image : '__custom__'}
+                          onChange={(e) => {
+                            if (e.target.value === '__custom__') return;
+                            setForm((prev) => ({
+                              ...prev,
+                              portfolioCases: prev.portfolioCases.map((c, i) =>
+                                i === idx ? { ...c, image: e.target.value } : c
+                              ),
+                            }));
+                          }}
+                          className={inputClass}
+                        >
+                          <option value="__custom__">URL / path kustom</option>
+                          {IMAGE_SLOTS.map((slot) => (
+                            <option key={slot.key} value={slot.key}>{slot.label}</option>
+                          ))}
+                          <option value="heroDyno">Banner Utama (Hero)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelClass}>Foto (preset key atau URL)</label>
+                        <input
+                          maxLength={400}
+                          value={item.image}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              portfolioCases: prev.portfolioCases.map((c, i) =>
+                                i === idx ? { ...c, image: e.target.value } : c
+                              ),
+                            }))
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {form.portfolioCases.length === 0 && (
+                <p className="text-xs text-[var(--text-ink-muted)]">Belum ada proyek. Klik Tambah Proyek.</p>
+              )}
+            </div>
+          </section>
+        </div>
       )}
     </form>
   );

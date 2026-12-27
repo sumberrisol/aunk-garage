@@ -4,7 +4,7 @@ import { ArrowRight, Clock, MapPin, Star } from 'lucide-react';
 import { SafeImage } from '../components/SafeImage';
 import { TurnstileWidget } from '../components/TurnstileWidget';
 import {
-  PORTFOLIO_CASES,
+  DEFAULT_SHIPPING_STEPS,
   SEED_TESTIMONIALS,
 } from '../lib/data';
 import { createTestimonial, resolveMediaSrc } from '../lib/firestoreService';
@@ -26,13 +26,6 @@ interface HomePageProps {
   user: User | null;
   onSignIn: () => void;
 }
-
-const SHIPPING_STEPS = [
-  { num: '01', title: 'Buat Booking & Terima Alamat Bengkel', desc: 'Isi data motor, layanan, dan alamat kirim balik lalu dapatkan Kode Booking unik.' },
-  { num: '02', title: 'Input Nomor Resi Pengiriman Masuk', desc: 'Masukkan nama ekspedisi dan nomor resi agar tim bengkel dapat melacak posisi paket menuju Bandung.' },
-  { num: '03', title: 'Pantau Pengerjaan & Notifikasi Real-Time', desc: 'Setiap perubahan tahap mulai dari paket diterima, inspeksi, pengerjaan, hingga dyno QC memicu notifikasi.' },
-  { num: '04', title: 'Kirim Balik & Terima Resi Balik', desc: 'Setelah lolos uji kualitas, barang dipacking ulang dan admin menginput resi pengiriman balik ke alamat Anda.' },
-];
 
 export function HomePage({
   settings,
@@ -82,11 +75,21 @@ export function HomePage({
       ? testimonials
       : SEED_TESTIMONIALS.map((t, i) => ({ ...t, id: `sample-${i}` }));
 
-  const portfolioItems = [
-    { ...PORTFOLIO_CASES[0], image: images.ecuTuning },
-    { ...PORTFOLIO_CASES[1], image: images.customMod },
-    { ...PORTFOLIO_CASES[2], image: images.engineRebuild },
-  ];
+  const shippingSteps = siteConfig.shippingSteps?.length
+    ? siteConfig.shippingSteps
+    : DEFAULT_SHIPPING_STEPS;
+
+  const fallbackCaseImages = [images.ecuTuning, images.customMod, images.engineRebuild];
+  const portfolioItems = (siteConfig.portfolioCases || []).map((item, idx) => {
+    const preset = item.image as keyof typeof images;
+    const resolvedImage =
+      preset in images
+        ? images[preset]
+        : /^(https?:\/\/|\/|data:)/.test(item.image)
+          ? item.image
+          : fallbackCaseImages[idx % fallbackCaseImages.length];
+    return { ...item, image: resolvedImage };
+  });
 
   const activeServices = services.filter((s) => s.isActive !== false);
   const featuredPool = activeServices.filter((s) => s.featured);
@@ -613,7 +616,7 @@ export function HomePage({
                 </div>
 
                 <div className="divide-y divide-[var(--border-dark)] border-t border-b border-[var(--border-dark)]">
-                  {SHIPPING_STEPS.map((step) => (
+                  {shippingSteps.map((step) => (
                     <div key={step.num} className="py-4 flex items-start gap-4">
                       <span className="font-mono-num text-xs font-semibold text-[var(--color-brand-accent-on-dark)] pt-1 shrink-0">
                         {step.num}

@@ -3,6 +3,7 @@ import type {
   LayoutTemplate,
   OrderStatus,
   ServiceCatalogItem,
+  ShippingStepItem,
   SiteConfig,
   TestimonialItem,
   ThemePreset,
@@ -176,6 +177,13 @@ export const OUT_OF_TOWN_STEPS: OrderStatus[] = [
   'selesai',
 ];
 
+export const DEFAULT_SHIPPING_STEPS: ShippingStepItem[] = [
+  { num: '01', title: 'Buat Booking & Terima Alamat Bengkel', desc: 'Isi data motor, layanan, dan alamat kirim balik lalu dapatkan Kode Booking unik.' },
+  { num: '02', title: 'Input Nomor Resi Pengiriman Masuk', desc: 'Masukkan nama ekspedisi dan nomor resi agar tim bengkel dapat melacak posisi paket menuju Bandung.' },
+  { num: '03', title: 'Pantau Pengerjaan & Notifikasi Real-Time', desc: 'Setiap perubahan tahap mulai dari paket diterima, inspeksi, pengerjaan, hingga dyno QC memicu notifikasi.' },
+  { num: '04', title: 'Kirim Balik & Terima Resi Balik', desc: 'Setelah lolos uji kualitas, barang dipacking ulang dan admin menginput resi pengiriman balik ke alamat Anda.' },
+];
+
 export const PORTFOLIO_CASES = [
   {
     id: 'case-zx25r',
@@ -301,6 +309,16 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     engineRebuild: IMAGES.engineRebuild,
     outOfTownCrate: IMAGES.outOfTownCrate,
   },
+  shippingSteps: DEFAULT_SHIPPING_STEPS.map((s) => ({ ...s })),
+  portfolioCases: PORTFOLIO_CASES.map((c) => ({
+    id: c.id,
+    title: c.title,
+    metric: c.metric,
+    beforeAfter: c.beforeAfter,
+    location: c.location,
+    image: c.image,
+    description: c.description,
+  })),
   header: {
     showAnnouncementBar: false,
     announcementText: '',

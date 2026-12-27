@@ -277,7 +277,11 @@ async function startServer() {
       typeof body.cornerStyle !== 'string' ||
       typeof body.navLabels !== 'object' ||
       typeof body.copy !== 'object' ||
-      typeof body.images !== 'object'
+      typeof body.images !== 'object' ||
+      !Array.isArray(body.shippingSteps) ||
+      body.shippingSteps.length > 8 ||
+      !Array.isArray(body.portfolioCases) ||
+      body.portfolioCases.length > 12
     ) {
       res.status(400).json({ error: 'Field konfigurasi wajib tidak lengkap.' });
       return;
